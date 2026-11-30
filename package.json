@@ -1,0 +1,12 @@
+{
+  "name": "gately-monorepo",
+  "private": true,
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "build": "pnpm -r build",
+    "build:web": "pnpm --filter @gately/web build",
+    "build:dashboard": "pnpm --filter @gately/dashboard build",
+    "build:checkout": "pnpm --filter @gately/checkout build",
+    "typecheck": "pnpm -r typecheck"
+  }
+}
