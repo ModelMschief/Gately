@@ -1,13 +1,14 @@
 # Gately (gately.top)
 
-> High-performance multi-chain crypto payment gateway with 0.5% custodial pooled checkout or $1 one-time non-custodial dedicated wallets with 0% ongoing platform fee.
+> Multi-chain crypto payment gateway with 0.5% custodial pooled checkout or $1 one-time non-custodial dedicated wallets with 0% ongoing platform fee.
 
 ## Overview
-Gately enables merchants and developers to accept cryptocurrency payments across major EVM, UTXO, TRON, and TON networks via REST API, HMAC-SHA256 webhooks, and hosted checkout pages.
+Gately enables merchants, SaaS platforms, and Telegram bots to accept cryptocurrency payments across major EVM, UTXO, TRON, and TON networks via REST API, HMAC-SHA256 webhooks, and hosted checkout pages (`https://pay.gately.top`).
 
 ## Pricing Tiers
 - **Custodial Pooled Tier**: 0.5% fee per settled payment, 0.2 USDT minimum invoice, up to 10 concurrent open invoices per merchant, no gas pre-funding required. Supported on BSC, opBNB, Base, Polygon, and TON.
 - **Non-Custodial Dedicated Tier**: $1 one-time activation fee, 0% ongoing platform fee forever, independent BIP-39 derived wallets per chain. Supported on all 8 networks including TRON (TRC20), Ethereum (ERC20), and Litecoin.
+- **Invoice Expiry**: Strict 15-minute payment window across webhook monitoring and fallback RPC polling.
 
 ## Supported Networks
 - [Accept USDT on BSC (BEP20)](https://gately.top/accept-usdt-bep20)
@@ -19,8 +20,23 @@ Gately enables merchants and developers to accept cryptocurrency payments across
 - [Accept ERC20 on Ethereum](https://gately.top/accept-erc20)
 - [Accept Litecoin (LTC)](https://gately.top/accept-litecoin)
 
-## Developer Resources
-- [REST API Reference & Webhooks](https://gately.top/docs)
+## REST API Quick Reference (`https://api.gately.top`)
+- **Authentication**: Pass `X-API-Key: gtl_live_...` header.
+- `POST /v1/invoices` — Create a fixed hosted checkout or direct deposit invoice (`chain`, `asset`, `fiat_amount`, `external_id`).
+- `GET /v1/invoices/{id}` — Retrieve live invoice status, confirmations, and settlement amounts.
+- `GET /v1/merchant/balances` — Fetch per-chain and per-asset settled balances.
+- `POST /v1/payouts` — Trigger idempotent merchant withdrawals.
+- **Webhooks**: Signed with `X-Gately-Signature` (HMAC-SHA256 of raw request body using your webhook secret).
+
+## Comparisons & Use Cases
+- [Gately vs NOWPayments](https://gately.top/compare/nowpayments)
+- [Gately vs Cryptomus](https://gately.top/compare/cryptomus)
+- [Gately vs BTCPay Server](https://gately.top/compare/btcpay)
+- [Telegram Mini App & Bot TON / Jetton Payments](https://gately.top/use-cases/telegram-ton-payments)
+- [SaaS & API Billing with Multi-Chain USDT](https://gately.top/use-cases/saas-usdt-billing)
+
+## Links
+- [Documentation](https://gately.top/docs)
 - [Merchant Dashboard](https://app.gately.top)
-- [API Base URL](https://api.gately.top)
+- [Hosted Checkout](https://pay.gately.top)
 - [Sitemap](https://gately.top/sitemap.xml)

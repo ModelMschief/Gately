@@ -23,8 +23,37 @@ const breadcrumbSchema = {
     { "@type": "ListItem", position: 2, name: `Accept ${chain.name}`, item: `https://gately.top/${chain.seoSlug}` },
   ],
 };
+const chainFaqs = [
+  {
+    q: `What are the fees to accept ${chain.name} (${chain.standard}) on Gately?`,
+    a: chain.pooledSupported
+      ? `On ${chain.name}, you can choose the Custodial Pooled tier (0.5% per settled payment, 0.2 USDT minimum, no setup cost) or activate the Non-Custodial tier for $1 one-time with 0% ongoing platform fee.`
+      : `${chain.name} is available on the Non-Custodial tier: $1 one-time activation with 0% ongoing platform fee forever.`,
+  },
+  {
+    q: `How fast do ${chain.name} payments confirm?`,
+    a: `Gately requires ${chain.requiredConfirmations} network confirmation(s) on ${chain.name}, which typically settles in ~${chain.avgConfirmSeconds} seconds.`,
+  },
+  {
+    q: `How long is a ${chain.name} checkout invoice valid?`,
+    a: `All ${chain.name} invoices remain active for 15 minutes with automatic settlement detection and HMAC-SHA256 webhook notifications.`,
+  },
+];
+
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: chainFaqs.map((item) => ({
+    "@type": "Question",
+    name: item.q,
+    acceptedAnswer: {
+      "@type": "Answer",
+      text: item.a,
+    },
+  })),
+};
 ---
-<BaseLayout title={chain.seoTitle} description={chain.seoDescription} jsonLd={breadcrumbSchema}>
+<BaseLayout title={chain.seoTitle} description={chain.seoDescription} jsonLd={[breadcrumbSchema, faqSchema]}>
   <section class="container" style="padding: 56px 24px;">
     <a href="/" style="color:var(--ink-muted);font-size:0.9rem;font-weight:600;">← Back to all networks</a>
     <div style="margin-top:20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
@@ -67,9 +96,21 @@ const breadcrumbSchema = {
       </div>
     </div>
 
-    <div style="display:flex;gap:14px;flex-wrap:wrap;">
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:48px;">
       <a href={dashboardUrl} class="btn btn-primary btn-lg">Start Accepting {chain.name}</a>
       <a href="/docs" class="btn btn-soft btn-lg">View API Integration</a>
+    </div>
+
+    <div style="border-top:1px solid rgba(15,23,42,0.08);padding-top:36px;">
+      <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:20px;">{chain.name} Payment FAQ</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;">
+        {chainFaqs.map((item) => (
+          <div class="surface-card" style="background:var(--bg-soft);">
+            <h3 style="font-size:1rem;font-weight:700;margin-bottom:8px;">{item.q}</h3>
+            <p style="color:var(--ink-secondary);font-size:0.9rem;">{item.a}</p>
+          </div>
+        ))}
+      </div>
     </div>
   </section>
 </BaseLayout>

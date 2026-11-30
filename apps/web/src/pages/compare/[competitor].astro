@@ -1,0 +1,149 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+interface ComparisonRow {
+  feature: string;
+  gately: string;
+  competitor: string;
+}
+
+interface CompetitorData {
+  slug: string;
+  name: string;
+  title: string;
+  description: string;
+  headline: string;
+  subheadline: string;
+  rows: ComparisonRow[];
+  summary: string;
+}
+
+export function getStaticPaths() {
+  const competitors: CompetitorData[] = [
+    {
+      slug: "nowpayments",
+      name: "NOWPayments",
+      title: "Gately vs NOWPayments — 0% Non-Custodial vs 1%–1.5% Fees",
+      description:
+        "Compare Gately and NOWPayments for accepting USDT (BEP20, TRC20, Polygon), TON, and USDC. Save up to 100% on ongoing platform fees with Gately's $1 non-custodial tier.",
+      headline: "Gately vs NOWPayments",
+      subheadline:
+        "Stop paying 1%–1.5% per transaction. Start with 0.5% pooled checkout or unlock 0% ongoing platform fees forever for a $1 one-time setup.",
+      rows: [
+        { feature: "Custodial Processing Fee", gately: "0.5% flat (0.2 USDT min)", competitor: "1% – 1.5% per transaction" },
+        { feature: "Non-Custodial Ongoing Fee", gately: "0% forever ($1 one-time)", competitor: "1% – 1.5% service fee" },
+        { feature: "Dedicated BIP-39 Wallets", gately: "Yes, per chain", competitor: "Forwarding / optional custody" },
+        { feature: "USDT BEP20, TRC20, TON, Base, Polygon", gately: "Native multi-chain", competitor: "Supported" },
+        { feature: "Webhooks & REST API", gately: "HMAC-SHA256 + idempotent payouts", competitor: "IPN webhooks + REST API" },
+      ],
+      summary:
+        "NOWPayments is a strong choice when you need 300+ long-tail altcoins. If your customers primarily pay in USDT, USDC, TON, BNB, ETH, or LTC, Gately cuts your pooled fee in half (0.5%) or eliminates ongoing platform fees completely (0% non-custodial).",
+    },
+    {
+      slug: "cryptomus",
+      name: "Cryptomus",
+      title: "Gately vs Cryptomus — True Non-Custodial Wallets & 0% Fee",
+      description:
+        "Compare Gately and Cryptomus crypto payment gateways. Accept USDT, TON, and USDC with independent BIP-39 non-custodial wallets and 0% ongoing platform fees.",
+      headline: "Gately vs Cryptomus",
+      subheadline:
+        "Keep full custody of your keys with independent BIP-39 wallets and 0% ongoing platform fees — without custodial lock-in.",
+      rows: [
+        { feature: "Non-Custodial Option", gately: "0% ongoing fee ($1 one-time)", competitor: "Custodial wallet ecosystem" },
+        { feature: "Custodial / Pooled Fee", gately: "0.5% flat", competitor: "Starts ~0.4%–0.5% (varies by tier)" },
+        { feature: "Minimum Invoice", gately: "0.2 USDT", competitor: "Varies by asset" },
+        { feature: "15-Min Expiry & Auto-Cleanup", gately: "Built-in across polling & webhooks", competitor: "Standard invoice expiry" },
+        { feature: "Developer Integration", gately: "Single REST API + HMAC-SHA256", competitor: "REST API + merchant panel" },
+      ],
+      summary:
+        "Cryptomus focuses on a custodial business wallet ecosystem. Gately gives you both: start immediately with a 0.5% pooled tier, or switch to independent BIP-39 non-custodial wallets with 0% ongoing platform fee.",
+    },
+    {
+      slug: "btcpay",
+      name: "BTCPay Server",
+      title: "Gately vs BTCPay Server — Zero VPS Setup & Multi-Chain USDT",
+      description:
+        "Compare Gately and BTCPay Server. Get 0% ongoing non-custodial fees without managing a VPS, full nodes, or Lightning channels — plus native USDT on BSC, TRON, TON, and Polygon.",
+      headline: "Gately vs BTCPay Server",
+      subheadline:
+        "Get 0% non-custodial fees without paying for a VPS, syncing blockchain nodes, or maintaining server infrastructure.",
+      rows: [
+        { feature: "Ongoing Platform Fee", gately: "0% (Non-Custodial) or 0.5% (Pooled)", competitor: "0% (self-hosted)" },
+        { feature: "Server / Node Hosting Cost", gately: "$0 — managed edge & RPC", competitor: "VPS + node storage required" },
+        { feature: "Multi-Chain USDT & USDC", gately: "BEP20, TRC20, Polygon, Base, ERC20, TON", competitor: "Bitcoin-first (altcoins via plugins)" },
+        { feature: "Setup Time", gately: "Under 5 minutes", competitor: "Hours of DevOps & node sync" },
+        { feature: "Custody Model", gately: "Independent BIP-39 merchant wallets", competitor: "Self-hosted xpub / node" },
+      ],
+      summary:
+        "BTCPay Server is ideal if you only want self-hosted Bitcoin/Lightning and already run your own infrastructure. Gately delivers the same 0% ongoing non-custodial economics with zero server maintenance and native stablecoin rails (BEP20, TRC20, TON, Polygon, Base).",
+    },
+  ];
+
+  return competitors.map((item) => ({
+    params: { competitor: item.slug },
+    props: { item },
+  }));
+}
+
+interface Props {
+  item: CompetitorData;
+}
+const { item } = Astro.props;
+const dashboardUrl = import.meta.env.PUBLIC_DASHBOARD_URL || "https://app.gately.top";
+
+const breadcrumbSchema = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Home", item: "https://gately.top/" },
+    { "@type": "ListItem", position: 2, name: item.headline, item: `https://gately.top/compare/${item.slug}` },
+  ],
+};
+---
+<BaseLayout title={item.title} description={item.description} jsonLd={breadcrumbSchema}>
+  <section class="container" style="padding: 56px 24px;">
+    <a href="/" style="color:var(--ink-muted);font-size:0.9rem;font-weight:600;">← Back to Gately</a>
+    <div style="margin-top:20px;max-width:760px;">
+      <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:var(--primary-soft);color:var(--primary);font-size:0.8rem;font-weight:700;margin-bottom:14px;">
+        Gateway Comparison
+      </span>
+      <h1 style="font-size:clamp(2rem,4vw,3rem);font-weight:800;line-height:1.1;margin-bottom:14px;">
+        {item.headline}
+      </h1>
+      <p style="color:var(--ink-secondary);font-size:1.08rem;margin-bottom:34px;">
+        {item.subheadline}
+      </p>
+    </div>
+
+    <div class="surface-card" style="padding:0;overflow:hidden;margin-bottom:32px;">
+      <table style="width:100%;border-collapse:collapse;text-align:left;font-size:0.94rem;">
+        <thead>
+          <tr style="background:var(--bg-soft);border-bottom:1px solid rgba(15,23,42,0.08);">
+            <th style="padding:16px 20px;font-weight:700;">Feature</th>
+            <th style="padding:16px 20px;font-weight:700;color:var(--primary);">Gately</th>
+            <th style="padding:16px 20px;font-weight:700;color:var(--ink-secondary);">{item.name}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {item.rows.map((row) => (
+            <tr style="border-bottom:1px solid rgba(15,23,42,0.06);">
+              <td style="padding:14px 20px;font-weight:600;">{row.feature}</td>
+              <td style="padding:14px 20px;color:var(--emerald);font-weight:600;">{row.gately}</td>
+              <td style="padding:14px 20px;color:var(--ink-secondary);">{row.competitor}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="surface-card" style="background:var(--bg-soft);margin-bottom:32px;">
+      <h2 style="font-size:1.25rem;font-weight:800;margin-bottom:10px;">Which should you choose?</h2>
+      <p style="color:var(--ink-secondary);font-size:0.96rem;">{item.summary}</p>
+    </div>
+
+    <div style="display:flex;gap:14px;flex-wrap:wrap;">
+      <a href={dashboardUrl} class="btn btn-primary btn-lg">Start with Gately →</a>
+      <a href="/docs" class="btn btn-soft btn-lg">Read REST API Docs</a>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,139 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+interface UseCaseData {
+  slug: string;
+  badge: string;
+  title: string;
+  description: string;
+  headline: string;
+  subheadline: string;
+  highlights: { title: string; body: string }[];
+  codeSnippet: string;
+}
+
+export function getStaticPaths() {
+  const cases: UseCaseData[] = [
+    {
+      slug: "telegram-ton-payments",
+      badge: "Telegram & TON",
+      title: "Telegram Mini App & Bot TON / Jetton Payment Gateway — Gately",
+      description:
+        "Accept native TON and Jettons (USDT on TON) inside Telegram Bots and Mini Apps with memo-tagged pooled checkout (0.5%) or $1 non-custodial wallets (0% ongoing fee).",
+      headline: "Accept TON & Jettons in Telegram Bots & Mini Apps",
+      subheadline:
+        "Instant ~5-second TON finality, deterministic memo-tag matching, and HMAC-SHA256 webhooks built for Telegram commerce.",
+      highlights: [
+        {
+          title: "0.2 USDT Minimum Checkout",
+          body: "Ideal for micro-transactions, digital goods, subscriptions, and Telegram Mini App top-ups.",
+        },
+        {
+          title: "Memo-Tag Pooled or 0% Non-Custodial",
+          body: "Start free on Custodial Pooled (0.5%) with memo routing, or activate your own TON wallet for $1 (0% ongoing fee).",
+        },
+        {
+          title: "15-Minute Expiry & Clean Webhooks",
+          body: "Automatic payment detection with signed HMAC-SHA256 webhook callbacks straight to your bot backend.",
+        },
+      ],
+      codeSnippet: `curl -X POST https://api.gately.top/v1/invoices \\
+  -H "X-API-Key: gtl_live_your_key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "chain": "ton",
+    "asset": "USDT",
+    "fiat_amount": 5.00,
+    "external_id": "tg_user_99182"
+  }'`,
+    },
+    {
+      slug: "saas-usdt-billing",
+      badge: "SaaS & API Billing",
+      title: "SaaS & API Billing with Multi-Chain USDT (BEP20, TRC20, Polygon) — Gately",
+      description:
+        "Automate global SaaS subscriptions, API credits, and digital checkout with multi-chain USDT & USDC across BSC, opBNB, Base, Polygon, and TRON.",
+      headline: "Global SaaS & API Billing with Multi-Chain USDT",
+      subheadline:
+        "Accept stablecoins on low-fee networks with one REST API, hosted checkout links, and idempotent payouts.",
+      highlights: [
+        {
+          title: "Low-Fee Stablecoin Rails",
+          body: "Support USDT and USDC on BSC (BEP20), opBNB, Base, Polygon, and TRON (TRC20) without card chargebacks.",
+        },
+        {
+          title: "Predictable 0% Non-Custodial Economics",
+          body: "Scale SaaS revenue without losing 1%–3% to card processors or custodial gateways.",
+        },
+        {
+          title: "Hosted Checkout + Direct Deposit API",
+          body: "Send customers to pay.gately.top or render custom QR payment screens inside your own app.",
+        },
+      ],
+      codeSnippet: `curl -X POST https://api.gately.top/v1/invoices \\
+  -H "X-API-Key: gtl_live_your_key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "chain": "bsc",
+    "asset": "USDT",
+    "fiat_amount": 29.00,
+    "external_id": "pro_plan_org_42"
+  }'`,
+    },
+  ];
+
+  return cases.map((item) => ({
+    params: { slug: item.slug },
+    props: { item },
+  }));
+}
+
+interface Props {
+  item: UseCaseData;
+}
+const { item } = Astro.props;
+const dashboardUrl = import.meta.env.PUBLIC_DASHBOARD_URL || "https://app.gately.top";
+
+const breadcrumbSchema = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Home", item: "https://gately.top/" },
+    { "@type": "ListItem", position: 2, name: item.headline, item: `https://gately.top/use-cases/${item.slug}` },
+  ],
+};
+---
+<BaseLayout title={item.title} description={item.description} jsonLd={breadcrumbSchema}>
+  <section class="container" style="padding: 56px 24px;">
+    <a href="/" style="color:var(--ink-muted);font-size:0.9rem;font-weight:600;">← Back to Gately</a>
+    <div style="margin-top:20px;max-width:760px;">
+      <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:var(--primary-soft);color:var(--primary);font-size:0.8rem;font-weight:700;margin-bottom:14px;">
+        {item.badge}
+      </span>
+      <h1 style="font-size:clamp(2rem,4vw,3rem);font-weight:800;line-height:1.1;margin-bottom:14px;">
+        {item.headline}
+      </h1>
+      <p style="color:var(--ink-secondary);font-size:1.08rem;margin-bottom:36px;">
+        {item.subheadline}
+      </p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;margin-bottom:36px;">
+      {item.highlights.map((h) => (
+        <div class="surface-card" style="background:var(--bg-soft);">
+          <h2 style="font-size:1.1rem;font-weight:800;margin-bottom:8px;">{h.title}</h2>
+          <p style="color:var(--ink-secondary);font-size:0.93rem;">{h.body}</p>
+        </div>
+      ))}
+    </div>
+
+    <div style="background:#0b0f19;border-radius:16px;padding:22px;overflow:auto;box-shadow:var(--shadow-md);margin-bottom:32px;">
+      <pre style="font-size:0.84rem;line-height:1.6;color:#e2e8f0;"><code>{item.codeSnippet}</code></pre>
+    </div>
+
+    <div style="display:flex;gap:14px;flex-wrap:wrap;">
+      <a href={dashboardUrl} class="btn btn-primary btn-lg">Create Free Account →</a>
+      <a href="/docs" class="btn btn-soft btn-lg">View Full API Docs</a>
+    </div>
+  </section>
+</BaseLayout>

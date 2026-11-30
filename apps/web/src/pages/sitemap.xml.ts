@@ -8,6 +8,11 @@ export const GET: APIRoute = ({ site }) => {
   const staticPaths = [
     { path: "/", priority: "1.0", changefreq: "weekly" },
     { path: "/docs", priority: "0.9", changefreq: "weekly" },
+    { path: "/compare/nowpayments", priority: "0.8", changefreq: "monthly" },
+    { path: "/compare/cryptomus", priority: "0.8", changefreq: "monthly" },
+    { path: "/compare/btcpay", priority: "0.8", changefreq: "monthly" },
+    { path: "/use-cases/telegram-ton-payments", priority: "0.8", changefreq: "monthly" },
+    { path: "/use-cases/saas-usdt-billing", priority: "0.8", changefreq: "monthly" },
   ];
 
   const chainPaths = CHAIN_REGISTRY.map((chain) => ({
