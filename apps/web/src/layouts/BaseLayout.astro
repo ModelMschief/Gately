@@ -2,8 +2,37 @@
 interface Props {
   title: string;
   description?: string;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
 }
-const { title, description = "Gately — High-performance, low-cost multi-chain crypto payment gateway. 0.5% pooled tier or $1 non-custodial dedicated wallets with 0% ongoing fee." } = Astro.props;
+const {
+  title,
+  description = "Gately — High-performance multi-chain crypto payment gateway. Start with 0.5% pooled checkout or $1 non-custodial dedicated wallets with 0% ongoing platform fee.",
+  jsonLd,
+} = Astro.props;
+
+const siteOrigin = (Astro.site?.toString() ?? "https://gately.top").replace(/\/+$/, "");
+const canonicalUrl = new URL(Astro.url.pathname, siteOrigin).toString();
+const ogImageUrl = `${siteOrigin}/gately-og.png`;
+const dashboardUrl = import.meta.env.PUBLIC_DASHBOARD_URL || "https://app.gately.top";
+
+const baseSchemas: Record<string, unknown>[] = [
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "Gately",
+    url: siteOrigin,
+    logo: `${siteOrigin}/gately-logo.png`,
+    description,
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "Gately",
+    url: siteOrigin,
+  },
+];
+const extraSchemas = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+const allSchemas = [...baseSchemas, ...extraSchemas];
 ---
 <!doctype html>
 <html lang="en">
@@ -12,115 +41,266 @@ const { title, description = "Gately — High-performance, low-cost multi-chain 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#2563eb" />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" type="image/png" href="/gately-logo.png" />
+    <link rel="apple-touch-icon" href="/gately-logo.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Gately" />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    {allSchemas.map((schema) => (
+      <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+    ))}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <style is:global>
       :root {
-        --bg: #070b14;
-        --bg-elev: #0f1626;
-        --bg-card: #121b2e;
-        --border: rgba(148, 163, 184, 0.14);
-        --text: #f8fafc;
-        --muted: #94a3b8;
-        --accent: #10b981;
-        --accent-soft: rgba(16, 185, 129, 0.14);
-        --blue: #38bdf8;
+        --bg: #ffffff;
+        --bg-soft: #f8fafc;
+        --bg-muted: #f1f5f9;
+        --ink: #0b0f19;
+        --ink-secondary: #475569;
+        --ink-muted: #64748b;
+        --primary: #2563eb;
+        --primary-hover: #1d4ed8;
+        --primary-soft: #eff6ff;
+        --emerald: #059669;
+        --emerald-soft: #ecfdf5;
+        --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.04);
+        --shadow-md: 0 12px 32px rgba(15, 23, 42, 0.07);
+        --shadow-lg: 0 24px 56px rgba(15, 23, 42, 0.1);
       }
       * { box-sizing: border-box; margin: 0; padding: 0; }
+      html { scroll-behavior: smooth; }
       body {
-        font-family: "Inter", system-ui, -apple-system, sans-serif;
-        background: radial-gradient(circle at 15% 0%, rgba(16, 185, 129, 0.1), transparent 40%),
-                    radial-gradient(circle at 85% 10%, rgba(56, 189, 248, 0.08), transparent 40%),
-                    var(--bg);
-        color: var(--text);
+        font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+        background-color: var(--bg);
+        color: var(--ink);
         line-height: 1.6;
         min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
       }
-      code, pre { font-family: "JetBrains Mono", monospace; }
+      h1, h2, h3, .font-display {
+        font-family: "Bricolage Grotesque", "Plus Jakarta Sans", sans-serif;
+      }
+      code, pre, .font-mono {
+        font-family: "JetBrains Mono", monospace;
+      }
       a { color: inherit; text-decoration: none; }
-      .container { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
-      header {
-        position: sticky; top: 0; z-index: 40;
-        backdrop-filter: blur(14px);
-        background: rgba(7, 11, 20, 0.8);
-        border-bottom: 1px solid var(--border);
+      .container { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+      header.site-header {
+        position: sticky; top: 0; z-index: 50;
+        background: rgba(255, 255, 255, 0.86);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        box-shadow: 0 1px 0 rgba(15, 23, 42, 0.06);
       }
       .nav {
         display: flex; align-items: center; justify-content: space-between;
-        height: 68px;
+        height: 70px;
       }
       .brand {
         display: flex; align-items: center; gap: 10px;
-        font-weight: 800; font-size: 1.2rem; letter-spacing: -0.02em;
+        font-family: "Bricolage Grotesque", sans-serif;
+        font-weight: 800; font-size: 1.32rem; letter-spacing: -0.03em;
+        color: var(--ink);
       }
-      .brand-dot {
-        width: 10px; height: 10px; border-radius: 50%;
-        background: var(--accent);
-        box-shadow: 0 0 14px var(--accent);
+      .brand-placeholder {
+        width: 30px; height: 30px; border-radius: 9px;
+        background: var(--ink);
+        color: #ffffff;
+        display: grid; place-items: center;
+        font-size: 0.95rem; font-weight: 800;
       }
-      .nav-links { display: flex; align-items: center; gap: 24px; font-size: 0.92rem; color: var(--muted); }
-      .nav-links a:hover { color: var(--text); }
+      .nav-links {
+        display: flex; align-items: center; gap: 28px;
+        font-size: 0.92rem; font-weight: 500; color: var(--ink-secondary);
+      }
+      .nav-links a:hover { color: var(--ink); transition: color 0.15s ease; }
+
       .btn {
         display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-        padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 0.92rem;
-        border: 1px solid transparent; cursor: pointer; transition: 0.18s ease;
+        padding: 10px 20px; border-radius: 10px; font-weight: 600; font-size: 0.92rem;
+        border: none; cursor: pointer; transition: all 0.18s ease;
       }
-      .btn-primary { background: var(--accent); color: #032016; }
-      .btn-primary:hover { filter: brightness(1.08); }
-      .btn-outline { border-color: var(--border); background: var(--bg-elev); color: var(--text); }
-      .btn-outline:hover { border-color: rgba(148, 163, 184, 0.35); }
-      .badge {
-        display: inline-flex; align-items: center; gap: 6px;
-        padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
-        background: var(--accent-soft); color: var(--accent);
-        border: 1px solid rgba(16, 185, 129, 0.28);
+      .btn-lg { padding: 14px 26px; font-size: 0.96rem; border-radius: 12px; }
+      .btn-primary {
+        background: var(--primary);
+        color: #ffffff;
+        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
       }
-      .card {
-        background: var(--bg-card);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 24px;
+      .btn-primary:hover {
+        background: var(--primary-hover);
+        transform: translateY(-1px);
+        box-shadow: 0 8px 22px rgba(37, 99, 235, 0.34);
       }
-      footer {
+      .btn-soft {
+        background: var(--bg-muted);
+        color: var(--ink);
+      }
+      .btn-soft:hover { background: #e2e8f0; }
+
+      .surface-card {
+        background: #ffffff;
+        border-radius: 20px;
+        padding: 28px;
+        box-shadow: var(--shadow-md);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+      }
+      .surface-card-hover:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-lg);
+      }
+
+      footer.site-footer {
+        background: var(--bg-soft);
+        padding: 64px 0 40px;
         margin-top: 80px;
-        border-top: 1px solid var(--border);
-        padding: 36px 0;
-        color: var(--muted);
+        color: var(--ink-secondary);
         font-size: 0.88rem;
+      }
+      .footer-grid {
+        display: grid;
+        grid-template-columns: 1.5fr repeat(3, 1fr);
+        gap: 36px;
+        margin-bottom: 40px;
+      }
+      .footer-col h4 {
+        font-family: "Bricolage Grotesque", sans-serif;
+        color: var(--ink);
+        font-size: 0.95rem;
+        margin-bottom: 14px;
+      }
+      .footer-col ul { list-style: none; display: grid; gap: 10px; }
+      .footer-col a:hover { color: var(--primary); }
+
+      @media (max-width: 820px) {
+        .nav-links .hide-mobile { display: none; }
+        .footer-grid { grid-template-columns: 1fr 1fr; }
+      }
+      @media (max-width: 520px) {
+        .footer-grid { grid-template-columns: 1fr; }
+      }
+
+      /* Compositor-only scroll reveal animations */
+      [data-scroll-reveal] {
+        opacity: 0;
+        transform: translateY(18px);
+        will-change: opacity, transform;
+        transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+                    transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      [data-scroll-reveal].is-revealed {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      [data-delay="1"] { transition-delay: 0.08s; }
+      [data-delay="2"] { transition-delay: 0.16s; }
+      [data-delay="3"] { transition-delay: 0.24s; }
+      [data-delay="4"] { transition-delay: 0.32s; }
+      @media (prefers-reduced-motion: reduce) {
+        [data-scroll-reveal] {
+          opacity: 1 !important;
+          transform: none !important;
+          transition: none !important;
+        }
       }
     </style>
   </head>
   <body>
-    <header>
+    <header class="site-header">
       <div class="container nav">
         <a href="/" class="brand">
-          <span class="brand-dot"></span>
+          <img src="/gately-logo.png" alt="Gately" width="30" height="30" style="display:block;object-fit:contain;" />
           <span>Gately</span>
         </a>
         <nav class="nav-links">
-          <a href="/#pricing">Pricing</a>
-          <a href="/#networks">Networks</a>
-          <a href="/#calculator">Calculator</a>
-          <a href="/docs">Docs</a>
-          <a href="https://dashboard.gately.top" class="btn btn-primary">Dashboard</a>
+          <a href="/#pricing" class="hide-mobile">Pricing</a>
+          <a href="/#networks" class="hide-mobile">Networks</a>
+          <a href="/#calculator" class="hide-mobile">Calculator</a>
+          <a href="/docs" class="hide-mobile">Docs</a>
+          <a href={dashboardUrl} class="hide-mobile" style="color:var(--ink);font-weight:600;">Sign in</a>
+          <a href={dashboardUrl} class="btn btn-primary" style="padding:9px 18px;">Get Started</a>
         </nav>
       </div>
     </header>
     <main>
       <slot />
     </main>
-    <footer>
-      <div class="container" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;">
-        <div>© {new Date().getFullYear()} Gately (gately.top) — Multi-Chain Crypto Payment Gateway</div>
-        <div style="display:flex;gap:20px;">
-          <a href="/accept-usdt-bep20">BEP20</a>
-          <a href="/accept-trc20">TRC20</a>
-          <a href="/accept-ton">TON</a>
-          <a href="/accept-usdc-base">Base</a>
-          <a href="/docs">API Docs</a>
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div>
+            <a href="/" class="brand" style="margin-bottom:12px;display:inline-flex;">
+              <img src="/gately-logo.png" alt="Gately" width="26" height="26" style="display:block;object-fit:contain;" />
+              <span>Gately</span>
+            </a>
+            <p style="max-width:280px;color:var(--ink-muted);line-height:1.6;">
+              High-performance multi-chain crypto payment gateway. Built for instant settlement, zero-waste RPC efficiency, and full merchant custody.
+            </p>
+          </div>
+          <div class="footer-col">
+            <h4>Product</h4>
+            <ul>
+              <li><a href="/#pricing">Custodial Tier (0.5%)</a></li>
+              <li><a href="/#pricing">Non-Custodial Tier ($1)</a></li>
+              <li><a href="/#calculator">Fee Calculator</a></li>
+              <li><a href={dashboardUrl}>Merchant Dashboard</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <h4>Networks</h4>
+            <ul>
+              <li><a href="/accept-usdt-bep20">BSC (BEP20)</a></li>
+              <li><a href="/accept-trc20">TRON (TRC20)</a></li>
+              <li><a href="/accept-ton">TON &amp; Jettons</a></li>
+              <li><a href="/accept-usdc-base">Base &amp; Polygon</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <h4>Developers</h4>
+            <ul>
+              <li><a href="/docs">REST API Reference</a></li>
+              <li><a href="/docs">HMAC Webhooks</a></li>
+              <li><a href="/docs">Idempotent Payouts</a></li>
+            </ul>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding-top:24px;box-shadow:inset 0 1px 0 rgba(15,23,42,0.06);color:var(--ink-muted);font-size:0.82rem;">
+          <span>© {new Date().getFullYear()} Gately (gately.top). All rights reserved.</span>
+          <span>Non-custodial &amp; Pooled Settlement Infrastructure</span>
         </div>
       </div>
     </footer>
+    <script is:inline>
+      const revealEls = document.querySelectorAll("[data-scroll-reveal]");
+      if ("IntersectionObserver" in window && revealEls.length > 0) {
+        const obs = new IntersectionObserver(
+          (entries, observer) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add("is-revealed");
+                observer.unobserve(entry.target);
+              }
+            });
+          },
+          { rootMargin: "0px 0px -60px 0px", threshold: 0.12 }
+        );
+        revealEls.forEach((el) => obs.observe(el));
+      } else {
+        revealEls.forEach((el) => el.classList.add("is-revealed"));
+      }
+    </script>
   </body>
 </html>

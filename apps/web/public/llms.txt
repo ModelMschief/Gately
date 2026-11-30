@@ -1,0 +1,26 @@
+# Gately (gately.top)
+
+> High-performance multi-chain crypto payment gateway with 0.5% custodial pooled checkout or $1 one-time non-custodial dedicated wallets with 0% ongoing platform fee.
+
+## Overview
+Gately enables merchants and developers to accept cryptocurrency payments across major EVM, UTXO, TRON, and TON networks via REST API, HMAC-SHA256 webhooks, and hosted checkout pages.
+
+## Pricing Tiers
+- **Custodial Pooled Tier**: 0.5% fee per settled payment, 0.2 USDT minimum invoice, up to 10 concurrent open invoices per merchant, no gas pre-funding required. Supported on BSC, opBNB, Base, Polygon, and TON.
+- **Non-Custodial Dedicated Tier**: $1 one-time activation fee, 0% ongoing platform fee forever, independent BIP-39 derived wallets per chain. Supported on all 8 networks including TRON (TRC20), Ethereum (ERC20), and Litecoin.
+
+## Supported Networks
+- [Accept USDT on BSC (BEP20)](https://gately.top/accept-usdt-bep20)
+- [Accept USDT on TRON (TRC20)](https://gately.top/accept-trc20)
+- [Accept TON & Jettons](https://gately.top/accept-ton)
+- [Accept USDC on Base](https://gately.top/accept-usdc-base)
+- [Accept USDT on Polygon](https://gately.top/accept-usdt-polygon)
+- [Accept opBNB](https://gately.top/accept-opbnb)
+- [Accept ERC20 on Ethereum](https://gately.top/accept-erc20)
+- [Accept Litecoin (LTC)](https://gately.top/accept-litecoin)
+
+## Developer Resources
+- [REST API Reference & Webhooks](https://gately.top/docs)
+- [Merchant Dashboard](https://app.gately.top)
+- [API Base URL](https://api.gately.top)
+- [Sitemap](https://gately.top/sitemap.xml)

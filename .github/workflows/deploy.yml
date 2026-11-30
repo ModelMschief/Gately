@@ -1,0 +1,72 @@
+# Requires GitHub Actions secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
+name: Deploy Gately Frontends to Cloudflare Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: pages-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build & Deploy Frontends
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+
+    env:
+      PUBLIC_DASHBOARD_URL: https://app.gately.top
+      VITE_API_BASE_URL: https://api.gately.top
+      VITE_CHECKOUT_URL: https://pay.gately.top
+      VITE_WEB_URL: https://gately.top
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build @gately/web
+        run: pnpm --filter @gately/web build
+
+      - name: Build @gately/dashboard
+        run: pnpm --filter @gately/dashboard build
+
+      - name: Build @gately/checkout
+        run: pnpm --filter @gately/checkout build
+
+      - name: Deploy @gately/web (gately.top)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy apps/web/dist --project-name=gately-web --branch=main
+
+      - name: Deploy @gately/dashboard (app.gately.top)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy apps/dashboard/dist --project-name=gately-app --branch=main
+
+      - name: Deploy @gately/checkout (pay.gately.top)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy apps/checkout/dist --project-name=gately-pay --branch=main

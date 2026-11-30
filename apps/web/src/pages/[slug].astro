@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import ChainIcon from "../components/ChainIcon.astro";
 import { CHAIN_REGISTRY, type ChainConfig } from "@gately/shared";
 
 export function getStaticPaths() {
@@ -13,40 +14,52 @@ interface Props {
   chain: ChainConfig;
 }
 const { chain } = Astro.props;
+const dashboardUrl = import.meta.env.PUBLIC_DASHBOARD_URL || "https://app.gately.top";
+const breadcrumbSchema = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Home", item: "https://gately.top/" },
+    { "@type": "ListItem", position: 2, name: `Accept ${chain.name}`, item: `https://gately.top/${chain.seoSlug}` },
+  ],
+};
 ---
-<BaseLayout title={chain.seoTitle} description={chain.seoDescription}>
-  <section class="container" style="padding: 64px 24px;">
-    <a href="/" style="color:var(--muted);font-size:0.9rem;">← Back to all networks</a>
-    <div style="margin-top:20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-      <h1 style="font-size:clamp(2rem,4vw,3rem);font-weight:800;">Accept {chain.name} ({chain.standard})</h1>
-      <span class="badge">{chain.requiredConfirmations} confirmations (~{chain.avgConfirmSeconds}s)</span>
+<BaseLayout title={chain.seoTitle} description={chain.seoDescription} jsonLd={breadcrumbSchema}>
+  <section class="container" style="padding: 56px 24px;">
+    <a href="/" style="color:var(--ink-muted);font-size:0.9rem;font-weight:600;">← Back to all networks</a>
+    <div style="margin-top:20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+      <ChainIcon id={chain.id} size={42} />
+      <h1 style="font-size:clamp(2rem,4vw,2.9rem);font-weight:800;">Accept {chain.name} ({chain.standard})</h1>
+      <span style="padding:4px 12px;border-radius:999px;background:var(--emerald-soft);color:var(--emerald);font-size:0.82rem;font-weight:700;">
+        {chain.requiredConfirmations} confirmations (~{chain.avgConfirmSeconds}s)
+      </span>
     </div>
-    <p style="color:var(--muted);max-width:700px;margin:14px 0 32px;font-size:1.05rem;">
+    <p style="color:var(--ink-secondary);max-width:700px;margin:16px 0 36px;font-size:1.06rem;">
       {chain.seoDescription}
     </p>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-bottom:32px;">
-      <div class="card">
-        <h3 style="margin-bottom:8px;">Tier Availability</h3>
-        <p style="color:var(--muted);font-size:0.94rem;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:24px;margin-bottom:36px;">
+      <div class="surface-card" style="background:var(--bg-soft);">
+        <h3 style="margin-bottom:10px;font-size:1.15rem;">Tier Availability</h3>
+        <p style="color:var(--ink-secondary);font-size:0.95rem;">
           {chain.pooledSupported
-            ? "Supports both Pooled Tier (0.5% fee, 0.2 USDT minimum) and Dedicated Non-Custodial Tier ($1 one-time setup, 0% ongoing fee)."
-            : "Exclusively available on Dedicated Non-Custodial Tier ($1 one-time setup, 0% ongoing platform fee). Merchant self-funds gas."}
+            ? "Supports both Custodial Tier (0.5% fee, 0.2 USDT minimum) and Non-Custodial Tier ($1 one-time setup, 0% ongoing fee)."
+            : "Exclusively available on Non-Custodial Tier ($1 one-time setup, 0% ongoing platform fee). Merchant self-funds gas."}
         </p>
       </div>
-      <div class="card">
-        <h3 style="margin-bottom:8px;">Verified Mainnet Contracts</h3>
-        <div style="display:grid;gap:10px;font-size:0.86rem;">
+      <div class="surface-card" style="background:var(--bg-soft);">
+        <h3 style="margin-bottom:12px;font-size:1.15rem;">Verified Mainnet Contracts</h3>
+        <div style="display:grid;gap:10px;font-size:0.88rem;">
           {chain.assets.map((asset) => (
-            <div style="padding:10px;border-radius:10px;background:var(--bg);border:1px solid var(--border);">
-              <div style="display:flex;justify-content:space-between;">
+            <div style="padding:12px;border-radius:12px;background:#ffffff;box-shadow:var(--shadow-sm);">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
                 <strong>{asset.symbol} ({asset.name})</strong>
-                <span style="color:var(--muted);">{asset.decimals} decimals • Min {asset.minInvoiceAmount}</span>
+                <span style="color:var(--ink-muted);font-size:0.8rem;">{asset.decimals} decimals • Min {asset.minInvoiceAmount}</span>
               </div>
               {asset.contractAddress ? (
-                <code style="display:block;margin-top:4px;font-size:0.78rem;color:var(--accent);word-break:break-all;">{asset.contractAddress}</code>
+                <code style="display:block;margin-top:6px;font-size:0.78rem;color:var(--primary);word-break:break-all;">{asset.contractAddress}</code>
               ) : (
-                <span style="color:var(--muted);font-size:0.8rem;">Native network coin</span>
+                <span style="color:var(--ink-muted);font-size:0.8rem;">Native network coin</span>
               )}
             </div>
           ))}
@@ -55,8 +68,8 @@ const { chain } = Astro.props;
     </div>
 
     <div style="display:flex;gap:14px;flex-wrap:wrap;">
-      <a href="https://dashboard.gately.top" class="btn btn-primary">Start Accepting {chain.name}</a>
-      <a href="/docs" class="btn btn-outline">View API Integration</a>
+      <a href={dashboardUrl} class="btn btn-primary btn-lg">Start Accepting {chain.name}</a>
+      <a href="/docs" class="btn btn-soft btn-lg">View API Integration</a>
     </div>
   </section>
 </BaseLayout>

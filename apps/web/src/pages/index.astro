@@ -1,98 +1,435 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import ChainIcon from "../components/ChainIcon.astro";
 import { CHAIN_REGISTRY } from "@gately/shared";
+
+const dashboardUrl = import.meta.env.PUBLIC_DASHBOARD_URL || "https://app.gately.top";
+const softwareSchema = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Gately Crypto Payment Gateway",
+  applicationCategory: "FinanceApplication",
+  operatingSystem: "Web, API",
+  url: "https://gately.top",
+  description:
+    "Multi-chain crypto payment gateway supporting USDT, USDC, TON, TRON, BSC, opBNB, Base, Polygon, Ethereum, and Litecoin with 0.5% custodial or $1 one-time non-custodial tiers.",
+  offers: [
+    {
+      "@type": "Offer",
+      name: "Custodial Pooled Tier",
+      price: "0",
+      priceCurrency: "USD",
+      description: "0.5% platform fee per settled payment, 0.2 USDT minimum invoice.",
+    },
+    {
+      "@type": "Offer",
+      name: "Non-Custodial Dedicated Tier",
+      price: "1",
+      priceCurrency: "USD",
+      description: "$1 one-time activation for 0% ongoing platform fee and independent BIP-39 wallets.",
+    },
+  ],
+};
 ---
-<BaseLayout title="Gately — Multi-Chain Crypto Payment Gateway (0.5% Pooled or 0% Dedicated)">
-  <section class="container" style="padding: 84px 24px 64px; text-align: center;">
-    <span class="badge">8 Blockchains • Sub-Millisecond VCN Settlement • Zero-Waste RPC</span>
-    <h1 style="font-size: clamp(2.4rem, 5vw, 4rem); font-weight: 800; letter-spacing: -0.03em; margin: 20px auto 18px; max-width: 820px; line-height: 1.1;">
-      Accept crypto globally at <span style="color: var(--accent);">0.5%</span> or <span style="color: var(--blue);">0%</span> ongoing fee.
-    </h1>
-    <p style="color: var(--muted); font-size: 1.12rem; max-width: 660px; margin: 0 auto 32px;">
-      Start instantly with our Pooled Tier from <strong style="color:var(--text);">0.2 USDT</strong> on low-gas chains, or unlock a <strong style="color:var(--text);">$1 dedicated non-custodial wallet</strong> per chain with 0% ongoing platform fees.
-    </p>
-    <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;">
-      <a href="https://dashboard.gately.top" class="btn btn-primary">Launch Merchant Dashboard</a>
-      <a href="/docs" class="btn btn-outline">Read API Docs</a>
+<BaseLayout title="Gately — Multi-Chain Crypto Payment Gateway" jsonLd={softwareSchema}>
+  <style>
+    .hero-wrap {
+      position: relative;
+      overflow: hidden;
+      background: #ffffff;
+      padding: 64px 0 80px;
+    }
+    .hero-bg-anim {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+    .hero-bg-img {
+      position: absolute;
+      inset: -4%;
+      width: 108%;
+      height: 108%;
+      object-fit: cover;
+      opacity: 0.72;
+      animation: heroDrift 18s ease-in-out infinite alternate;
+    }
+    @keyframes heroDrift {
+      0% { transform: scale(1) translate3d(0, 0, 0); }
+      100% { transform: scale(1.04) translate3d(-1.5%, -1%, 0); }
+    }
+    .rail-flow {
+      stroke-dasharray: 10 14;
+      animation: railDash 22s linear infinite;
+    }
+    .rail-flow-slow {
+      stroke-dasharray: 6 18;
+      animation: railDash 30s linear infinite reverse;
+    }
+    @keyframes railDash {
+      to { stroke-dashoffset: -480; }
+    }
+    .hero-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 48px;
+      align-items: center;
+    }
+    .hero-title {
+      font-size: clamp(2.4rem, 4.6vw, 3.85rem);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1.06;
+      color: var(--ink);
+      margin-bottom: 20px;
+    }
+    .checkout-card {
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 26px;
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.11);
+      position: relative;
+    }
+    .pulse-live {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--emerald);
+      box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.55);
+      animation: pulseLive 2s infinite;
+    }
+    @keyframes pulseLive {
+      0% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.55); }
+      70% { box-shadow: 0 0 0 8px rgba(5, 150, 105, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0); }
+    }
+    .section-soft {
+      background: var(--bg-soft);
+      padding: 76px 0;
+    }
+    .section-white {
+      background: #ffffff;
+      padding: 76px 0;
+    }
+    .preset-pill {
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: var(--bg-muted);
+      color: var(--ink-secondary);
+      border: none;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .preset-pill.active, .preset-pill:hover {
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .check-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      font-size: 0.94rem; color: var(--ink-secondary);
+    }
+    .check-badge {
+      flex-shrink: 0; width: 20px; height: 20px; margin-top: 2px;
+      border-radius: 50%; display: grid; place-items: center;
+      font-size: 0.72rem; font-weight: 800;
+    }
+    @media (max-width: 920px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 36px; }
+      .hero-wrap { padding: 40px 0 56px; }
+    }
+  </style>
+
+  <!-- HERO -->
+  <section class="hero-wrap">
+    <div class="hero-bg-anim" aria-hidden="true">
+      <img src="/hero-bg.jpg" alt="" class="hero-bg-img" loading="eager" decoding="async" />
+      <svg style="position:absolute;inset:0;width:100%;height:100%;" viewBox="0 0 1440 680" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <path d="M-40 520 C 320 420, 620 610, 1020 340 C 1220 205, 1340 240, 1480 140" fill="none" stroke="rgba(37, 99, 235, 0.22)" stroke-width="2" class="rail-flow" />
+        <path d="M-40 590 C 380 510, 740 430, 1100 470 C 1280 490, 1390 380, 1480 310" fill="none" stroke="rgba(5, 150, 105, 0.2)" stroke-width="1.8" class="rail-flow-slow" />
+      </svg>
+    </div>
+
+    <div class="container hero-grid">
+      <div>
+        <h1 class="hero-title">
+          Accept crypto at 0.5% custodial or 0% non-custodial.
+        </h1>
+        <p style="color: var(--ink-secondary); font-size: 1.12rem; max-width: 530px; margin-bottom: 30px;">
+          Launch global crypto checkouts in minutes from <strong style="color:var(--ink);">0.2 USDT</strong> with zero setup cost, or activate a <strong style="color:var(--ink);">$1 non-custodial wallet</strong> per network and keep 100% of every payment.
+        </p>
+
+        <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+          <a href={dashboardUrl} class="btn btn-primary btn-lg">Create Free Account →</a>
+          <a href="/docs" class="btn btn-soft btn-lg">View API Docs</a>
+        </div>
+        <p style="margin-top:14px;font-size:0.84rem;color:var(--ink-muted);">
+          No monthly fees • Instant API keys • Expandable multi-chain architecture
+        </p>
+      </div>
+
+      <!-- LIVE CHECKOUT PREVIEW -->
+      <div class="checkout-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <img src="/gately-logo.png" alt="Gately" width="24" height="24" style="display:block;object-fit:contain;" />
+            <strong style="font-size:0.95rem;color:var(--ink);">Gately Pay</strong>
+          </div>
+          <span class="font-mono" style="font-size:0.8rem;font-weight:600;color:var(--emerald);background:var(--emerald-soft);padding:4px 10px;border-radius:999px;">
+            14:52
+          </span>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 12px;border-radius:10px;background:#fef3c7;color:#92400e;font-size:0.8rem;font-weight:600;margin-bottom:16px;">
+          <ChainIcon id="bsc" size={18} />
+          <span>Send ONLY USDT on BSC / BEP20</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:132px 1fr;gap:16px;align-items:center;background:var(--bg-soft);padding:16px;border-radius:16px;margin-bottom:16px;">
+          <div style="position:relative;background:#ffffff;padding:10px;border-radius:14px;box-shadow:0 4px 16px rgba(15,23,42,0.08);display:grid;place-items:center;">
+            <svg viewBox="0 0 25 25" width="108" height="108" fill="#0b0f19" aria-hidden="true">
+              <!-- Top-left finder -->
+              <rect x="0" y="0" width="7" height="7" rx="1.2" />
+              <rect x="1" y="1" width="5" height="5" rx="0.6" fill="#fff" />
+              <rect x="2" y="2" width="3" height="3" rx="0.4" />
+              <!-- Top-right finder -->
+              <rect x="18" y="0" width="7" height="7" rx="1.2" />
+              <rect x="19" y="1" width="5" height="5" rx="0.6" fill="#fff" />
+              <rect x="20" y="2" width="3" height="3" rx="0.4" />
+              <!-- Bottom-left finder -->
+              <rect x="0" y="18" width="7" height="7" rx="1.2" />
+              <rect x="1" y="19" width="5" height="5" rx="0.6" fill="#fff" />
+              <rect x="2" y="20" width="3" height="3" rx="0.4" />
+              <!-- Timing & data modules -->
+              <rect x="8" y="0" width="1" height="1" rx="0.25" /><rect x="10" y="0" width="2" height="1" rx="0.25" /><rect x="13" y="0" width="1" height="1" rx="0.25" /><rect x="15" y="0" width="2" height="1" rx="0.25" />
+              <rect x="9" y="2" width="2" height="1" rx="0.25" /><rect x="12" y="2" width="1" height="2" rx="0.25" /><rect x="15" y="2" width="2" height="1" rx="0.25" />
+              <rect x="8" y="4" width="1" height="2" rx="0.25" /><rect x="10" y="4" width="1" height="1" rx="0.25" /><rect x="14" y="4" width="2" height="1" rx="0.25" />
+              <rect x="8" y="6" width="1" height="1" rx="0.25" /><rect x="10" y="6" width="1" height="1" rx="0.25" /><rect x="12" y="6" width="1" height="1" rx="0.25" /><rect x="14" y="6" width="1" height="1" rx="0.25" /><rect x="16" y="6" width="1" height="1" rx="0.25" />
+              <rect x="0" y="8" width="1" height="2" rx="0.25" /><rect x="2" y="8" width="2" height="1" rx="0.25" /><rect x="5" y="8" width="1" height="1" rx="0.25" /><rect x="6" y="8" width="1" height="1" rx="0.25" />
+              <rect x="1" y="10" width="2" height="1" rx="0.25" /><rect x="4" y="10" width="1" height="2" rx="0.25" /><rect x="6" y="10" width="1" height="1" rx="0.25" />
+              <rect x="0" y="12" width="1" height="1" rx="0.25" /><rect x="2" y="12" width="1" height="2" rx="0.25" /><rect x="6" y="12" width="1" height="1" rx="0.25" />
+              <rect x="0" y="14" width="2" height="1" rx="0.25" /><rect x="4" y="14" width="1" height="1" rx="0.25" /><rect x="6" y="14" width="1" height="1" rx="0.25" />
+              <rect x="1" y="16" width="2" height="1" rx="0.25" /><rect x="5" y="16" width="2" height="1" rx="0.25" />
+              <rect x="18" y="8" width="2" height="1" rx="0.25" /><rect x="21" y="8" width="1" height="2" rx="0.25" /><rect x="23" y="8" width="2" height="1" rx="0.25" />
+              <rect x="19" y="10" width="1" height="1" rx="0.25" /><rect x="22" y="10" width="2" height="1" rx="0.25" />
+              <rect x="18" y="12" width="1" height="2" rx="0.25" /><rect x="20" y="12" width="2" height="1" rx="0.25" /><rect x="24" y="12" width="1" height="2" rx="0.25" />
+              <rect x="19" y="14" width="2" height="1" rx="0.25" /><rect x="22" y="14" width="1" height="2" rx="0.25" />
+              <rect x="18" y="16" width="2" height="1" rx="0.25" /><rect x="21" y="16" width="1" height="1" rx="0.25" /><rect x="23" y="16" width="2" height="1" rx="0.25" />
+              <!-- Bottom-right alignment & data -->
+              <rect x="16" y="16" width="5" height="5" rx="0.8" />
+              <rect x="17" y="17" width="3" height="3" rx="0.4" fill="#fff" />
+              <rect x="18" y="18" width="1" height="1" rx="0.2" />
+              <rect x="8" y="18" width="2" height="1" rx="0.25" /><rect x="11" y="18" width="1" height="2" rx="0.25" /><rect x="13" y="18" width="2" height="1" rx="0.25" />
+              <rect x="9" y="20" width="1" height="2" rx="0.25" /><rect x="12" y="20" width="2" height="1" rx="0.25" /><rect x="15" y="20" width="1" height="2" rx="0.25" />
+              <rect x="8" y="22" width="1" height="1" rx="0.25" /><rect x="10" y="22" width="2" height="1" rx="0.25" /><rect x="13" y="22" width="2" height="1" rx="0.25" />
+              <rect x="8" y="24" width="2" height="1" rx="0.25" /><rect x="11" y="24" width="1" height="1" rx="0.25" /><rect x="14" y="24" width="2" height="1" rx="0.25" /><rect x="18" y="23" width="2" height="2" rx="0.25" /><rect x="21" y="22" width="2" height="1" rx="0.25" /><rect x="23" y="24" width="2" height="1" rx="0.25" /><rect x="22" y="19" width="2" height="2" rx="0.25" />
+            </svg>
+            <!-- Centered Gately logo inside QR -->
+            <div style="position:absolute;width:32px;height:32px;border-radius:8px;background:#ffffff;padding:4px;display:grid;place-items:center;box-shadow:0 2px 8px rgba(15,23,42,0.16);">
+              <img src="/gately-logo.png" alt="Gately" width="22" height="22" style="display:block;object-fit:contain;" />
+            </div>
+          </div>
+          <div>
+            <div style="font-size:0.7rem;font-weight:700;color:var(--ink-muted);letter-spacing:0.04em;">EXACT AMOUNT</div>
+            <div class="font-mono" style="font-size:1.32rem;font-weight:700;color:var(--ink);margin:2px 0 10px;">12.5001 USDT</div>
+            <div style="font-size:0.7rem;font-weight:700;color:var(--ink-muted);letter-spacing:0.04em;">DEPOSIT ADDRESS</div>
+            <div class="font-mono" style="font-size:0.76rem;color:var(--ink-secondary);word-break:break-all;">0x742d35Cc6634C053...4438f44e</div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.8rem;color:var(--ink-muted);">
+          <span style="display:flex;align-items:center;gap:7px;font-weight:500;color:var(--ink-secondary);">
+            <span class="pulse-live"></span> Listening on-chain...
+          </span>
+          <span class="font-mono">0 / 5 confs</span>
+        </div>
+      </div>
     </div>
   </section>
 
-  <section id="pricing" class="container" style="padding: 40px 24px;">
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;">
-      <div class="card" style="border-color: rgba(16, 185, 129, 0.35);">
-        <span class="badge">Pooled Tier</span>
-        <h2 style="font-size: 1.8rem; margin: 14px 0 6px;">0.5% <span style="font-size:1rem;color:var(--muted);font-weight:500;">+ network gas</span></h2>
-        <p style="color: var(--muted); margin-bottom: 18px;">Zero setup cost. Deterministic decimal-suffix matching on EVM &amp; memo-tag matching on TON.</p>
-        <ul style="list-style:none;display:grid;gap:10px;color:#cbd5e1;font-size:0.95rem;">
-          <li>• 0.2 USDT minimum invoice</li>
-          <li>• Up to 10 concurrent open invoices</li>
-          <li>• BSC, opBNB, Base, Polygon &amp; TON</li>
-          <li>• Instant start — no gas pre-funding required</li>
-        </ul>
-      </div>
-
-      <div class="card" style="border-color: rgba(56, 189, 248, 0.35);">
-        <span class="badge" style="background:rgba(56,189,248,0.14);color:var(--blue);border-color:rgba(56,189,248,0.3);">Dedicated Non-Custodial</span>
-        <h2 style="font-size: 1.8rem; margin: 14px 0 6px;">$1 <span style="font-size:1rem;color:var(--muted);font-weight:500;">one-time / chain • 0% platform fee</span></h2>
-        <p style="color: var(--muted); margin-bottom: 18px;">Independent BIP-39 wallet encrypted with AES-256-GCM. Withdraw anytime using your own gas.</p>
-        <ul style="list-style:none;display:grid;gap:10px;color:#cbd5e1;font-size:0.95rem;">
-          <li>• 0% ongoing platform fee forever</li>
-          <li>• Unlimited concurrent open invoices</li>
-          <li>• Required for TRON (TRC20), Ethereum (ERC20), Litecoin</li>
-          <li>• Also available on BSC, opBNB, Base, Polygon &amp; TON</li>
-        </ul>
+  <!-- HOW IT WORKS (3 CLEAN CARDS, NO BORDERS) -->
+  <section class="section-soft">
+    <div class="container">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;">
+        <div class="surface-card surface-card-hover" data-scroll-reveal data-delay="1">
+          <div style="width:40px;height:40px;border-radius:10px;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center;margin-bottom:16px;font-weight:800;">01</div>
+          <h3 style="font-size:1.15rem;margin-bottom:8px;">Zero-Collision Matching</h3>
+          <p style="color:var(--ink-secondary);font-size:0.92rem;">Pooled EVM invoices reserve deterministic 4-decimal suffixes and TON invoices use unique memo tags—preventing gas fragmentation.</p>
+        </div>
+        <div class="surface-card surface-card-hover" data-scroll-reveal data-delay="2">
+          <div style="width:40px;height:40px;border-radius:10px;background:var(--emerald-soft);color:var(--emerald);display:grid;place-items:center;margin-bottom:16px;font-weight:800;">02</div>
+          <h3 style="font-size:1.15rem;margin-bottom:8px;">Non-Custodial Wallets</h3>
+          <p style="color:var(--ink-secondary);font-size:0.92rem;">Activate an independent AES-256-GCM encrypted BIP-39 wallet per chain for $1 and withdraw directly with 0% ongoing platform fees.</p>
+        </div>
+        <div class="surface-card surface-card-hover" data-scroll-reveal data-delay="3">
+          <div style="width:40px;height:40px;border-radius:10px;background:#f3e8ff;color:#7e22ce;display:grid;place-items:center;margin-bottom:16px;font-weight:800;">03</div>
+          <h3 style="font-size:1.15rem;margin-bottom:8px;">Exact Ledger &amp; Webhooks</h3>
+          <p style="color:var(--ink-secondary);font-size:0.92rem;">Overpayments and underpayments are credited cleanly in a double-entry ledger with HMAC-SHA256 webhooks and idempotent payouts.</p>
+        </div>
       </div>
     </div>
   </section>
 
-  <section id="calculator" class="container" style="padding: 48px 24px;">
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px;margin-bottom:24px;">
+  <!-- PRICING -->
+  <section id="pricing" class="section-white">
+    <div class="container">
+      <div style="text-align:center;max-width:600px;margin:0 auto 44px;" data-scroll-reveal>
+        <h2 style="font-size:2.1rem;font-weight:800;letter-spacing:-0.03em;margin-bottom:10px;">Transparent two-tier pricing</h2>
+        <p style="color:var(--ink-secondary);font-size:1rem;">Start immediately with Custodial checkout or lock in 0% ongoing fees with a $1 Non-Custodial wallet.</p>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:28px;max-width:960px;margin:0 auto;">
+        <div class="surface-card" style="background:var(--bg-soft);" data-scroll-reveal data-delay="1">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <span style="font-size:0.82rem;font-weight:700;color:var(--emerald);background:var(--emerald-soft);padding:4px 12px;border-radius:999px;">Custodial Tier</span>
+            <span style="font-size:0.82rem;color:var(--ink-muted);">Zero setup</span>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px;">
+            <span class="font-display" style="font-size:2.6rem;font-weight:800;">0.5%</span>
+            <span style="color:var(--ink-muted);font-size:0.95rem;">+ network gas</span>
+          </div>
+          <p style="color:var(--ink-secondary);font-size:0.92rem;margin-bottom:22px;">Built for fast onboarding, micro-payments, and low-gas L2s.</p>
+          <div style="display:grid;gap:12px;margin-bottom:26px;">
+            <div class="check-item"><span class="check-badge" style="background:var(--emerald-soft);color:var(--emerald);">✓</span><span><strong>0.2 USDT</strong> minimum invoice</span></div>
+            <div class="check-item"><span class="check-badge" style="background:var(--emerald-soft);color:var(--emerald);">✓</span><span>Up to <strong>10 concurrent</strong> open invoices</span></div>
+            <div class="check-item"><span class="check-badge" style="background:var(--emerald-soft);color:var(--emerald);">✓</span><span>BSC, opBNB, Base, Polygon &amp; TON</span></div>
+            <div class="check-item"><span class="check-badge" style="background:var(--emerald-soft);color:var(--emerald);">✓</span><span>No gas pre-funding required</span></div>
+          </div>
+          <a href={dashboardUrl} class="btn btn-soft" style="width:100%;">Start Custodial Free</a>
+        </div>
+
+        <div class="surface-card" style="background:#ffffff;box-shadow:0 20px 50px rgba(37,99,235,0.12);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <span style="font-size:0.82rem;font-weight:700;color:var(--primary);background:var(--primary-soft);padding:4px 12px;border-radius:999px;">Non-Custodial Tier</span>
+            <span style="font-size:0.78rem;font-weight:700;color:var(--primary);">0% ONGOING FEE</span>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px;">
+            <span class="font-display" style="font-size:2.6rem;font-weight:800;">$1</span>
+            <span style="color:var(--ink-muted);font-size:0.95rem;">one-time • all chains • 0% fee</span>
+          </div>
+          <p style="color:var(--ink-secondary);font-size:0.92rem;margin-bottom:22px;">Full non-custodial ownership with your own gas and direct control.</p>
+          <div style="display:grid;gap:12px;margin-bottom:26px;">
+            <div class="check-item"><span class="check-badge" style="background:var(--primary-soft);color:var(--primary);">✓</span><span><strong>0% ongoing platform fee</strong> forever</span></div>
+            <div class="check-item"><span class="check-badge" style="background:var(--primary-soft);color:var(--primary);">✓</span><span><strong>Independent BIP-39 wallet</strong> per chain</span></div>
+            <div class="check-item"><span class="check-badge" style="background:var(--primary-soft);color:var(--primary);">✓</span><span>TRON (TRC20), Ethereum (ERC20), Litecoin</span></div>
+            <div class="check-item"><span class="check-badge" style="background:var(--primary-soft);color:var(--primary);">✓</span><span>Also available on BSC, opBNB, Base, Polygon &amp; TON</span></div>
+          </div>
+          <a href={dashboardUrl} class="btn btn-primary" style="width:100%;">Activate Non-Custodial Wallet</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CALCULATOR -->
+  <section id="calculator" class="section-soft">
+    <div class="container">
+      <div class="surface-card" data-scroll-reveal>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:24px;">
+          <div>
+            <h2 style="font-size:1.65rem;font-weight:800;margin-bottom:4px;">Calculate your fee savings</h2>
+            <p style="color:var(--ink-secondary);font-size:0.94rem;">Compare Gately against traditional 1.5% crypto payment processors.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="preset-pill" data-vol="1000">$1k</button>
+            <button type="button" class="preset-pill active" data-vol="10000">$10k</button>
+            <button type="button" class="preset-pill" data-vol="50000">$50k</button>
+            <button type="button" class="preset-pill" data-vol="250000">$250k</button>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;">
+          <div style="background:var(--bg-soft);padding:18px;border-radius:14px;">
+            <label for="vol" style="display:block;font-size:0.8rem;font-weight:600;color:var(--ink-muted);margin-bottom:8px;">Monthly Volume (USD)</label>
+            <input id="vol" type="number" min="10" step="100" value="10000" style="width:100%;padding:10px 12px;border-radius:10px;background:#ffffff;border:none;box-shadow:var(--shadow-sm);color:var(--ink);font-size:1.1rem;font-weight:700;" />
+          </div>
+          <div style="background:var(--bg-soft);padding:18px;border-radius:14px;">
+            <div style="font-size:0.8rem;font-weight:600;color:var(--ink-muted);">Gately Custodial (0.5%)</div>
+            <div id="pooled-fee" class="font-display" style="font-size:1.55rem;font-weight:800;color:var(--emerald);margin-top:8px;">$50.00 / mo</div>
+          </div>
+          <div style="background:var(--bg-soft);padding:18px;border-radius:14px;">
+            <div style="font-size:0.8rem;font-weight:600;color:var(--ink-muted);">Gately Non-Custodial (0%)</div>
+            <div class="font-display" style="font-size:1.55rem;font-weight:800;color:var(--primary);margin-top:8px;">$0.00 / mo</div>
+          </div>
+          <div style="background:var(--primary-soft);padding:18px;border-radius:14px;">
+            <div style="font-size:0.8rem;font-weight:600;color:var(--primary);">Annual Savings vs 1.5%</div>
+            <div id="annual-savings" class="font-display" style="font-size:1.55rem;font-weight:800;color:var(--ink);margin-top:8px;">$1,799 / yr</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SUPPORTED NETWORKS WITH REAL SVG ICONS -->
+  <section id="networks" class="section-white">
+    <div class="container">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:32px;" data-scroll-reveal>
         <div>
-          <h2 style="font-size: 1.5rem; margin-bottom: 4px;">Fee &amp; Savings Calculator</h2>
-          <p style="color: var(--muted); font-size: 0.94rem;">Compare Gately Pooled (0.5%) and Gately Dedicated ($1 one-time, 0%) against typical 1%–2% gateways.</p>
+          <h2 style="font-size:1.9rem;font-weight:800;letter-spacing:-0.025em;margin-bottom:6px;">Supported Networks &amp; Assets</h2>
+          <p style="color:var(--ink-secondary);">Modular chain drivers with verified mainnet contracts—built to scale as new networks are added.</p>
         </div>
+        <a href="/docs" style="color:var(--primary);font-size:0.92rem;font-weight:600;">Explore contract registry →</a>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;align-items:center;">
-        <div>
-          <label for="vol" style="display:block;font-size:0.85rem;color:var(--muted);margin-bottom:6px;">Monthly Crypto Volume (USD)</label>
-          <input id="vol" type="number" min="10" step="100" value="10000" style="width:100%;padding:12px 14px;border-radius:10px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-size:1rem;" />
-        </div>
-        <div class="card" style="background:var(--bg);padding:16px;">
-          <div style="font-size:0.82rem;color:var(--muted);">Gately Pooled (0.5%)</div>
-          <div id="pooled-fee" style="font-size:1.4rem;font-weight:700;color:var(--accent);">$50.00 / mo</div>
-        </div>
-        <div class="card" style="background:var(--bg);padding:16px;">
-          <div style="font-size:0.82rem;color:var(--muted);">Gately Dedicated (0% ongoing)</div>
-          <div style="font-size:1.4rem;font-weight:700;color:var(--blue);">$0.00 / mo</div>
-        </div>
-        <div class="card" style="background:var(--bg);padding:16px;">
-          <div style="font-size:0.82rem;color:var(--muted);">Annual Savings vs 1.5% Gateway</div>
-          <div id="annual-savings" style="font-size:1.4rem;font-weight:700;">$1,799 / yr</div>
-        </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;">
+        {CHAIN_REGISTRY.map((chain, idx) => (
+          <a href={`/${chain.seoSlug}`} class="surface-card surface-card-hover" style="display:block;padding:22px;background:#ffffff;" data-scroll-reveal data-delay={(idx % 4) + 1}>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <ChainIcon id={chain.id} size={30} />
+                <div>
+                  <strong style="display:block;font-size:1.02rem;line-height:1.2;">{chain.name}</strong>
+                  <span style="font-size:0.75rem;color:var(--ink-muted);">{chain.standard}</span>
+                </div>
+              </div>
+              <span style="font-size:0.76rem;color:var(--ink-muted);font-weight:600;">~{chain.avgConfirmSeconds}s</span>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+              {chain.assets.map((a) => (
+                <span style="display:inline-flex;align-items:center;gap:5px;font-size:0.76rem;font-weight:600;padding:4px 10px;border-radius:8px;background:var(--bg-soft);color:var(--ink);">
+                  {(a.symbol === "USDT" || a.symbol === "USDC") && <ChainIcon id={a.symbol} size={14} />}
+                  {a.symbol}
+                </span>
+              ))}
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:0.74rem;font-weight:600;">
+              {chain.pooledSupported && (
+                <span style="padding:3px 10px;border-radius:999px;background:var(--emerald-soft);color:var(--emerald);">Custodial 0.5%</span>
+              )}
+              <span style="padding:3px 10px;border-radius:999px;background:var(--primary-soft);color:var(--primary);">Non-Custodial $1</span>
+            </div>
+          </a>
+        ))}
       </div>
     </div>
   </section>
 
-  <section id="networks" class="container" style="padding: 48px 24px;">
-    <h2 style="font-size: 1.75rem; margin-bottom: 8px;">Supported Networks &amp; Assets</h2>
-    <p style="color: var(--muted); margin-bottom: 24px;">Driven by one modular registry across backend drivers, checkout, and documentation.</p>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;">
-      {CHAIN_REGISTRY.map((chain) => (
-        <a href={`/${chain.seoSlug}`} class="card" style="display:block;transition:transform 0.15s ease;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <strong style="font-size:1.08rem;">{chain.name}</strong>
-            <span style="font-size:0.75rem;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,0.06);color:var(--muted);">{chain.standard}</span>
-          </div>
-          <div style="font-size:0.86rem;color:var(--muted);margin-bottom:12px;">
-            Assets: <span style="color:var(--text);">{chain.assets.map((a) => a.symbol).join(", ")}</span>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:0.76rem;">
-            {chain.pooledSupported && <span class="badge">Pooled 0.5%</span>}
-            <span class="badge" style="background:rgba(56,189,248,0.12);color:var(--blue);border-color:rgba(56,189,248,0.28);">Dedicated $1</span>
-          </div>
-        </a>
-      ))}
+  <!-- DEVELOPER API SNIPPET -->
+  <section class="section-soft" style="padding-bottom:24px;">
+    <div class="container">
+      <div class="surface-card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:32px;align-items:center;">
+        <div>
+          <span style="font-size:0.78rem;font-weight:700;color:var(--primary);background:var(--primary-soft);padding:4px 12px;border-radius:999px;">Developer First</span>
+          <h2 style="font-size:1.8rem;font-weight:800;margin:14px 0 10px;">Integrate in one API call.</h2>
+          <p style="color:var(--ink-secondary);font-size:0.95rem;margin-bottom:22px;">
+            Create invoices via <code style="background:var(--bg-muted);padding:2px 6px;border-radius:6px;">POST /v1/invoices</code>, verify settlements with HMAC-SHA256 webhooks, and automate idempotent withdrawals.
+          </p>
+          <a href="/docs" class="btn btn-primary">Read Developer Docs →</a>
+        </div>
+        <div style="background:#0b0f19;border-radius:16px;padding:20px;overflow:auto;box-shadow:var(--shadow-md);">
+          <pre style="font-size:0.82rem;line-height:1.6;color:#e2e8f0;"><code>curl -X POST https://api.gately.top/v1/invoices \
+  -H "X-API-Key: gtl_live_your_key" \
+  -H "Content-Type: application/json" \
+  -d '&#123;
+    "chain": "bsc",
+    "asset": "USDT",
+    "fiat_amount": 12.50,
+    "external_id": "order_1042"
+  &#125;'</code></pre>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -100,6 +437,8 @@ import { CHAIN_REGISTRY } from "@gately/shared";
     const input = document.getElementById("vol");
     const pooledEl = document.getElementById("pooled-fee");
     const saveEl = document.getElementById("annual-savings");
+    const presets = document.querySelectorAll(".preset-pill");
+
     function updateCalc() {
       const v = Math.max(0, Number(input.value || 0));
       const pooled = v * 0.005;
@@ -108,6 +447,19 @@ import { CHAIN_REGISTRY } from "@gately/shared";
       pooledEl.textContent = "$" + pooled.toFixed(2) + " / mo";
       saveEl.textContent = "$" + Math.round(annualSave).toLocaleString() + " / yr";
     }
-    input?.addEventListener("input", updateCalc);
+
+    input?.addEventListener("input", () => {
+      presets.forEach((b) => b.classList.remove("active"));
+      updateCalc();
+    });
+
+    presets.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        presets.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        input.value = btn.getAttribute("data-vol");
+        updateCalc();
+      });
+    });
   </script>
 </BaseLayout>

@@ -4,10 +4,47 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>Gately Checkout</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+    <title>Gately Pay — Secure Crypto Checkout</title>
+    <link rel="icon" type="image/png" href="/gately-logo.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Gately Pay — Secure Crypto Checkout" />
+    <meta property="og:description" content="Complete your multi-chain crypto payment securely with Gately Pay." />
+    <meta property="og:image" content="/gately-og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/gately-og.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg-soft: #f8fafc;
+        --bg-muted: #f1f5f9;
+        --ink: #0b0f19;
+        --ink-secondary: #475569;
+        --ink-muted: #64748b;
+        --primary: #2563eb;
+        --primary-soft: #eff6ff;
+        --emerald: #059669;
+        --emerald-soft: #ecfdf5;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+        background: radial-gradient(circle at 50% 0%, #eff6ff 0%, #f8fafc 48%, #f1f5f9 100%);
+        color: var(--ink);
+        min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+      }
+      h1, h2, h3, .font-display { font-family: "Bricolage Grotesque", "Plus Jakarta Sans", sans-serif; }
+      code, .font-mono { font-family: "JetBrains Mono", monospace; }
+      @keyframes fadeSlideUp {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .fade-in { animation: fadeSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    </style>
   </head>
-  <body style="margin:0;background:#070b14;color:#f8fafc;font-family:Inter,system-ui,sans-serif;">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
