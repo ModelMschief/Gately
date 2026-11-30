@@ -1,0 +1,62 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { CHAIN_REGISTRY, type ChainConfig } from "@gately/shared";
+
+export function getStaticPaths() {
+  return CHAIN_REGISTRY.map((chain) => ({
+    params: { slug: chain.seoSlug },
+    props: { chain },
+  }));
+}
+
+interface Props {
+  chain: ChainConfig;
+}
+const { chain } = Astro.props;
+---
+<BaseLayout title={chain.seoTitle} description={chain.seoDescription}>
+  <section class="container" style="padding: 64px 24px;">
+    <a href="/" style="color:var(--muted);font-size:0.9rem;">← Back to all networks</a>
+    <div style="margin-top:20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <h1 style="font-size:clamp(2rem,4vw,3rem);font-weight:800;">Accept {chain.name} ({chain.standard})</h1>
+      <span class="badge">{chain.requiredConfirmations} confirmations (~{chain.avgConfirmSeconds}s)</span>
+    </div>
+    <p style="color:var(--muted);max-width:700px;margin:14px 0 32px;font-size:1.05rem;">
+      {chain.seoDescription}
+    </p>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-bottom:32px;">
+      <div class="card">
+        <h3 style="margin-bottom:8px;">Tier Availability</h3>
+        <p style="color:var(--muted);font-size:0.94rem;">
+          {chain.pooledSupported
+            ? "Supports both Pooled Tier (0.5% fee, 0.2 USDT minimum) and Dedicated Non-Custodial Tier ($1 one-time setup, 0% ongoing fee)."
+            : "Exclusively available on Dedicated Non-Custodial Tier ($1 one-time setup, 0% ongoing platform fee). Merchant self-funds gas."}
+        </p>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:8px;">Verified Mainnet Contracts</h3>
+        <div style="display:grid;gap:10px;font-size:0.86rem;">
+          {chain.assets.map((asset) => (
+            <div style="padding:10px;border-radius:10px;background:var(--bg);border:1px solid var(--border);">
+              <div style="display:flex;justify-content:space-between;">
+                <strong>{asset.symbol} ({asset.name})</strong>
+                <span style="color:var(--muted);">{asset.decimals} decimals • Min {asset.minInvoiceAmount}</span>
+              </div>
+              {asset.contractAddress ? (
+                <code style="display:block;margin-top:4px;font-size:0.78rem;color:var(--accent);word-break:break-all;">{asset.contractAddress}</code>
+              ) : (
+                <span style="color:var(--muted);font-size:0.8rem;">Native network coin</span>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:14px;flex-wrap:wrap;">
+      <a href="https://dashboard.gately.top" class="btn btn-primary">Start Accepting {chain.name}</a>
+      <a href="/docs" class="btn btn-outline">View API Integration</a>
+    </div>
+  </section>
+</BaseLayout>

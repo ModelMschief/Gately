@@ -1,0 +1,126 @@
+---
+interface Props {
+  title: string;
+  description?: string;
+}
+const { title, description = "Gately — High-performance, low-cost multi-chain crypto payment gateway. 0.5% pooled tier or $1 non-custodial dedicated wallets with 0% ongoing fee." } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style is:global>
+      :root {
+        --bg: #070b14;
+        --bg-elev: #0f1626;
+        --bg-card: #121b2e;
+        --border: rgba(148, 163, 184, 0.14);
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --accent: #10b981;
+        --accent-soft: rgba(16, 185, 129, 0.14);
+        --blue: #38bdf8;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: "Inter", system-ui, -apple-system, sans-serif;
+        background: radial-gradient(circle at 15% 0%, rgba(16, 185, 129, 0.1), transparent 40%),
+                    radial-gradient(circle at 85% 10%, rgba(56, 189, 248, 0.08), transparent 40%),
+                    var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+        min-height: 100vh;
+      }
+      code, pre { font-family: "JetBrains Mono", monospace; }
+      a { color: inherit; text-decoration: none; }
+      .container { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+      header {
+        position: sticky; top: 0; z-index: 40;
+        backdrop-filter: blur(14px);
+        background: rgba(7, 11, 20, 0.8);
+        border-bottom: 1px solid var(--border);
+      }
+      .nav {
+        display: flex; align-items: center; justify-content: space-between;
+        height: 68px;
+      }
+      .brand {
+        display: flex; align-items: center; gap: 10px;
+        font-weight: 800; font-size: 1.2rem; letter-spacing: -0.02em;
+      }
+      .brand-dot {
+        width: 10px; height: 10px; border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 14px var(--accent);
+      }
+      .nav-links { display: flex; align-items: center; gap: 24px; font-size: 0.92rem; color: var(--muted); }
+      .nav-links a:hover { color: var(--text); }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 0.92rem;
+        border: 1px solid transparent; cursor: pointer; transition: 0.18s ease;
+      }
+      .btn-primary { background: var(--accent); color: #032016; }
+      .btn-primary:hover { filter: brightness(1.08); }
+      .btn-outline { border-color: var(--border); background: var(--bg-elev); color: var(--text); }
+      .btn-outline:hover { border-color: rgba(148, 163, 184, 0.35); }
+      .badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+        background: var(--accent-soft); color: var(--accent);
+        border: 1px solid rgba(16, 185, 129, 0.28);
+      }
+      .card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 24px;
+      }
+      footer {
+        margin-top: 80px;
+        border-top: 1px solid var(--border);
+        padding: 36px 0;
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="container nav">
+        <a href="/" class="brand">
+          <span class="brand-dot"></span>
+          <span>Gately</span>
+        </a>
+        <nav class="nav-links">
+          <a href="/#pricing">Pricing</a>
+          <a href="/#networks">Networks</a>
+          <a href="/#calculator">Calculator</a>
+          <a href="/docs">Docs</a>
+          <a href="https://dashboard.gately.top" class="btn btn-primary">Dashboard</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer>
+      <div class="container" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;">
+        <div>© {new Date().getFullYear()} Gately (gately.top) — Multi-Chain Crypto Payment Gateway</div>
+        <div style="display:flex;gap:20px;">
+          <a href="/accept-usdt-bep20">BEP20</a>
+          <a href="/accept-trc20">TRC20</a>
+          <a href="/accept-ton">TON</a>
+          <a href="/accept-usdc-base">Base</a>
+          <a href="/docs">API Docs</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

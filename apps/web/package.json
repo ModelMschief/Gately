@@ -1,0 +1,18 @@
+{
+  "name": "@gately/web",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --port 4321",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check"
+  },
+  "dependencies": {
+    "@gately/shared": "workspace:*",
+    "astro": "^5.5.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0"
+  }
+}

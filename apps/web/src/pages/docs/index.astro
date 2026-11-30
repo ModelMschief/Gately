@@ -1,0 +1,62 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+---
+<BaseLayout title="Developer Documentation | Gately" description="Authenticate, create crypto invoices, verify HMAC-SHA256 webhooks, and trigger idempotent payouts with Gately API.">
+  <section class="container" style="padding: 56px 24px; max-width: 900px;">
+    <span class="badge">REST API v1</span>
+    <h1 style="font-size: 2.4rem; font-weight: 800; margin: 14px 0 12px;">Gately Developer Docs</h1>
+    <p style="color: var(--muted); margin-bottom: 36px;">
+      Base URL: <code>https://api.gately.top</code> • All amounts are decimal strings to preserve exact precision.
+    </p>
+
+    <div style="display:grid;gap:28px;">
+      <article class="card">
+        <h2 style="margin-bottom:10px;">1. Authentication</h2>
+        <p style="color:var(--muted);margin-bottom:12px;">Generate an API key in your merchant dashboard and pass it via <code>X-API-Key</code> or <code>Authorization: Bearer gtl_live_...</code>.</p>
+        <pre style="background:var(--bg);padding:16px;border-radius:10px;overflow:auto;font-size:0.84rem;border:1px solid var(--border);"><code>curl https://api.gately.top/v1/merchant/balances \
+  -H "X-API-Key: gtl_live_your_api_key"</code></pre>
+      </article>
+
+      <article class="card">
+        <h2 style="margin-bottom:10px;">2. Create an Invoice</h2>
+        <p style="color:var(--muted);margin-bottom:12px;">Pooled invoices automatically reserve a deterministic decimal suffix (EVM) or memo tag (TON) for 15 minutes.</p>
+        <pre style="background:var(--bg);padding:16px;border-radius:10px;overflow:auto;font-size:0.84rem;border:1px solid var(--border);"><code>curl -X POST https://api.gately.top/v1/invoices \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: gtl_live_your_api_key" \
+  -d '&#123;
+    "external_id": "order_1042",
+    "chain": "bsc",
+    "asset": "USDT",
+    "fiat_amount": 12.50,
+    "redirect_url": "https://yourstore.com/thanks"
+  &#125;'</code></pre>
+      </article>
+
+      <article class="card">
+        <h2 style="margin-bottom:10px;">3. Verify HMAC-SHA256 Webhooks</h2>
+        <p style="color:var(--muted);margin-bottom:12px;">Gately signs every webhook body with your <code>webhook_secret</code> and sends the hex digest in <code>X-Gately-Signature</code>.</p>
+        <pre style="background:var(--bg);padding:16px;border-radius:10px;overflow:auto;font-size:0.84rem;border:1px solid var(--border);"><code>import crypto from "node:crypto";
+
+export function verifyGatelyWebhook(rawBody, signature, secret) &#123;
+  const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
+  return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+&#125;</code></pre>
+      </article>
+
+      <article class="card">
+        <h2 style="margin-bottom:10px;">4. Idempotent Payouts</h2>
+        <p style="color:var(--muted);margin-bottom:12px;"><code>POST /v1/payouts</code> requires an <code>Idempotency-Key</code> header so network retries never broadcast duplicate transactions.</p>
+        <pre style="background:var(--bg);padding:16px;border-radius:10px;overflow:auto;font-size:0.84rem;border:1px solid var(--border);"><code>curl -X POST https://api.gately.top/v1/payouts \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: gtl_live_your_api_key" \
+  -H "Idempotency-Key: payout-req-987123" \
+  -d '&#123;
+    "chain": "tron",
+    "asset": "USDT",
+    "to_address": "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7",
+    "amount": "25.00"
+  &#125;'</code></pre>
+      </article>
+    </div>
+  </section>
+</BaseLayout>
