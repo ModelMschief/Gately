@@ -83,45 +83,57 @@ export default function App() {
 
   useEffect(() => {
     if (!invoiceId) {
-      setIsDemo(true);
-      setInvoice(DEMO_INVOICE);
+      setError("Missing invoice ID. Please open a valid Gately checkout link.");
       return;
     }
     setInvoiceCookie(invoiceId);
 
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
     async function poll() {
+      let nextDelay = 3000;
       try {
         const res = await fetch(`${API_BASE}/v1/checkout/${invoiceId}`);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Invoice not found");
+        if (res.status === 429) {
+          const retryAfter = Number(res.headers.get("Retry-After") || "15");
+          nextDelay = Math.max(5000, retryAfter * 1000);
+          if (!cancelled) setError("Too many requests — slowing down status checks.");
+        } else {
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Invoice not found");
+          if (!cancelled) {
+            setError("");
+            setIsDemo(false);
+            const inv = data.invoice as Invoice;
+            setInvoice(inv);
+            if (!inv.chain || !inv.deposit_address) {
+              setIsFlexibleMode(true);
+              setSelectingChain(true);
+            }
+            const diff = Math.max(0, Math.floor((new Date(inv.expires_at).getTime() - Date.now()) / 1000));
+            setSecondsLeft(diff);
+            const done = inv.status === "paid" || inv.status === "overpaid" || inv.status === "underpaid" || inv.status === "expired" || inv.status === "cancelled";
+            if (done) {
+              clearInvoiceCookie();
+              return;
+            }
+          }
+        }
+      } catch (err: unknown) {
         if (!cancelled) {
-          setIsDemo(false);
-          const inv = data.invoice as Invoice;
-          setInvoice(inv);
-          if (!inv.chain || !inv.deposit_address) {
-            setIsFlexibleMode(true);
-            setSelectingChain(true);
-          }
-          const diff = Math.max(0, Math.floor((new Date(inv.expires_at).getTime() - Date.now()) / 1000));
-          setSecondsLeft(diff);
-          if (inv.status === "paid" || inv.status === "overpaid" || inv.status === "expired") {
-            clearInvoiceCookie();
-          }
+          setError(err instanceof Error ? err.message : "Unable to load invoice");
         }
-      } catch {
-        if (!cancelled && !invoice) {
-          setIsDemo(true);
-          setInvoice({ ...DEMO_INVOICE, id: invoiceId });
-        }
+      }
+      if (!cancelled) {
+        timer = setTimeout(poll, nextDelay);
       }
     }
 
     poll();
-    const pollTimer = setInterval(poll, 3000);
     return () => {
       cancelled = true;
-      clearInterval(pollTimer);
+      if (timer) clearTimeout(timer);
     };
   }, [invoiceId]);
 
@@ -212,8 +224,15 @@ export default function App() {
 
   if (!invoice) {
     return (
-      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "var(--ink-muted)" }}>
-        Loading secure checkout...
+      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 20, color: error ? "#b91c1c" : "var(--ink-muted)" }}>
+        {error ? (
+          <div style={{ background: "#ffffff", padding: 24, borderRadius: 16, boxShadow: "0 12px 32px rgba(15,23,42,0.08)", maxWidth: 420, textAlign: "center" }}>
+            <strong style={{ display: "block", fontSize: 16, marginBottom: 8, color: "#0f172a" }}>Checkout Unavailable</strong>
+            <span style={{ fontSize: 13 }}>{error}</span>
+          </div>
+        ) : (
+          "Loading secure checkout..."
+        )}
       </div>
     );
   }
@@ -222,7 +241,7 @@ export default function App() {
   const badgeLabel = chainCfg?.badgeLabel || `${invoice.chain.toUpperCase()} / ${invoice.asset}`;
   const isPaid = invoice.status === "paid" || invoice.status === "overpaid";
   const isConfirming = invoice.status === "confirming";
-  const isFinal = isPaid || invoice.status === "underpaid" || invoice.status === "expired";
+  const isFinal = isPaid || invoice.status === "underpaid" || invoice.status === "expired" || invoice.status === "cancelled";
   const activeChainObj = getChainById(pickedChain) || CHAIN_REGISTRY[0];
 
   return (

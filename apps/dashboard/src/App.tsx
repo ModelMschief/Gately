@@ -7,14 +7,14 @@ import {
   type MerchantBalance,
   type Payout
 } from "@gately/shared";
-import { apiFetch, getToken, setToken } from "./api";
+import { API_BASE, ApiError, apiFetch, getToken, setToken } from "./api";
 import { ChainIcon } from "./ChainIcon";
 
 const CHECKOUT_URL = import.meta.env.VITE_CHECKOUT_URL || "https://pay.gately.top";
 const WEB_URL = import.meta.env.VITE_WEB_URL || "https://gately.top";
 
 type Tab = "overview" | "invoices" | "chains" | "payouts" | "developers" | "settings";
-type AuthMode = "login" | "register" | "forgot";
+type AuthMode = "login" | "register" | "forgot" | "reset";
 type SettlementMode = "custodial" | "non_custodial" | "hybrid";
 
 interface MerchantChainRow {
@@ -134,8 +134,8 @@ const NAV_ITEMS: { id: Tab; label: string }[] = [
 
 export default function App() {
   const [authed, setAuthed] = useState<boolean>(!!getToken());
-  const [demoMode, setDemoMode] = useState<boolean>(false);
   const [authMode, setAuthMode] = useState<AuthMode>("login");
+  const [resetToken, setResetToken] = useState<string>("");
   const [showPass, setShowPass] = useState<boolean>(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -149,6 +149,15 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("overview");
   const [settlementMode, setSettlementMode] = useState<SettlementMode>("custodial");
   const [nonCustodialUnlocked, setNonCustodialUnlocked] = useState<boolean>(false);
+  const [activationModalOpen, setActivationModalOpen] = useState<boolean>(false);
+  const [activationLoading, setActivationLoading] = useState<boolean>(false);
+  const [activationInvoice, setActivationInvoice] = useState<Invoice | null>(null);
+  const [activationFeeUsd, setActivationFeeUsd] = useState<number>(1);
+  const [activationChain, setActivationChain] = useState<string>("bsc");
+  const [activationAsset, setActivationAsset] = useState<string>("USDT");
+  const [activationSecondsLeft, setActivationSecondsLeft] = useState<number>(0);
+  const [activationCancelConfirm, setActivationCancelConfirm] = useState<boolean>(false);
+  const [activationError, setActivationError] = useState<string>("");
   const [me, setMe] = useState<{ email: string; business_name: string; webhook_url: string; webhook_secret: string } | null>(null);
   const [balances, setBalances] = useState<MerchantBalance[]>([]);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
@@ -176,54 +185,85 @@ export default function App() {
     setTimeout(() => setCopiedId(""), 1500);
   }
 
+  function handleAuthError(e: unknown, fallback: string) {
+    if (e instanceof ApiError && e.status === 401) {
+      setToken(null);
+      setAuthed(false);
+      setError("Session expired. Please sign in again.");
+      return;
+    }
+    setError(e instanceof Error ? e.message : fallback);
+  }
+
   async function loadAll() {
     try {
-      const [meRes, balRes, ledRes, invRes, payRes, chRes, keyRes] = await Promise.all([
-        apiFetch<{ email: string; business_name: string; webhook_url: string; webhook_secret: string }>("/v1/merchant/me"),
+      const [meRes, balRes, ledRes, invRes, payRes, chRes, keyRes, ncStatus] = await Promise.all([
+        apiFetch<{ email: string; business_name: string; webhook_url: string; webhook_secret: string; settlement_mode?: SettlementMode }>("/v1/merchant/me"),
         apiFetch<{ balances: MerchantBalance[] }>("/v1/merchant/balances"),
         apiFetch<{ entries: LedgerEntry[] }>("/v1/merchant/ledger"),
         apiFetch<{ invoices: Invoice[] }>("/v1/invoices"),
         apiFetch<{ payouts: Payout[] }>("/v1/payouts"),
         apiFetch<{ chains: MerchantChainRow[] }>("/v1/merchant/chains"),
-        apiFetch<{ api_keys: ApiKeyInfo[] }>("/v1/merchant/api-keys")
+        apiFetch<{ api_keys: ApiKeyInfo[] }>("/v1/merchant/api-keys"),
+        apiFetch<{ unlocked: boolean; setup_fee_usd: number; active_invoice?: Invoice | null; latest_invoice?: Invoice | null }>(
+          "/v1/merchant/non-custodial/status"
+        ).catch(() => null)
       ]);
       setMe(meRes);
       setWhUrl(meRes.webhook_url || "");
+      if (meRes.settlement_mode) setSettlementMode(meRes.settlement_mode);
       setBalances(balRes.balances || []);
       setLedger(ledRes.entries || []);
       setInvoices(invRes.invoices || []);
       setPayouts(payRes.payouts || []);
-      setMerchantChains(chRes.chains || []);
+      const chainsList = chRes.chains || [];
+      setMerchantChains(chainsList);
       setApiKeys(keyRes.api_keys || []);
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : "Session expired";
-      if (msg.toLowerCase().includes("token") || msg.toLowerCase().includes("unauthorized")) {
-        setToken(null);
-        setAuthed(false);
+      const hasDedicated = chainsList.some((c) => c.tier === "dedicated");
+      if (ncStatus) {
+        setNonCustodialUnlocked(ncStatus.unlocked || hasDedicated);
+        if (ncStatus.setup_fee_usd) setActivationFeeUsd(ncStatus.setup_fee_usd);
+        const inv = ncStatus.active_invoice || ncStatus.latest_invoice || null;
+        if (inv) {
+          setActivationInvoice(inv);
+          if (inv.chain) setActivationChain(inv.chain);
+          if (inv.asset) setActivationAsset(inv.asset);
+        }
+      } else if (hasDedicated) {
+        setNonCustodialUnlocked(true);
       }
-      setError(msg);
+    } catch (e: unknown) {
+      handleAuthError(e, "Failed to load dashboard data");
     }
   }
 
   useEffect(() => {
-    if (authed && !demoMode) loadAll();
-  }, [authed, demoMode]);
+    const params = new URLSearchParams(window.location.search);
+    const oauthToken = params.get("token");
+    const pwReset = params.get("reset");
+    if (oauthToken) {
+      setToken(oauthToken);
+      setAuthed(true);
+      window.history.replaceState({}, "", window.location.pathname);
+    } else if (pwReset) {
+      setResetToken(pwReset);
+      setAuthMode("reset");
+      setToken(null);
+      setAuthed(false);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === "gately_token") {
+        setAuthed(!!ev.newValue);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
-  function enterDemoMode() {
-    setError("");
-    setAuthNotice("");
-    setNotice("UI Preview Mode active — sample data loaded (no live backend needed).");
-    setMe(DEMO_ME);
-    setWhUrl(DEMO_ME.webhook_url);
-    setBalances(DEMO_BALANCES);
-    setLedger(DEMO_LEDGER);
-    setInvoices(DEMO_INVOICES);
-    setPayouts(DEMO_PAYOUTS);
-    setMerchantChains(DEMO_CHAINS);
-    setApiKeys(DEMO_KEYS);
-    setDemoMode(true);
-    setAuthed(true);
-  }
+  useEffect(() => {
+    if (authed) loadAll();
+  }, [authed]);
 
   async function handleAuth(e: React.FormEvent) {
     e.preventDefault();
@@ -234,7 +274,34 @@ export default function App() {
         setError("Enter your account email to receive reset instructions.");
         return;
       }
-      setAuthNotice(`If an account exists for ${email}, a password reset link has been queued.`);
+      try {
+        await apiFetch("/v1/auth/forgot-password", {
+          method: "POST",
+          body: JSON.stringify({ email: email.trim() })
+        });
+        setAuthNotice(`If an account exists for ${email.trim()}, a password reset link has been sent.`);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : "Failed to send reset email");
+      }
+      return;
+    }
+    if (authMode === "reset") {
+      if (password !== confirmPassword) {
+        setError("Passwords do not match.");
+        return;
+      }
+      try {
+        await apiFetch("/v1/auth/reset-password", {
+          method: "POST",
+          body: JSON.stringify({ token: resetToken, new_password: password })
+        });
+        setAuthNotice("Password updated. You can now sign in with your new password.");
+        setAuthMode("login");
+        setPassword("");
+        setConfirmPassword("");
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : "Failed to reset password");
+      }
       return;
     }
     if (authMode === "register" && password !== confirmPassword) {
@@ -246,10 +313,9 @@ export default function App() {
       const body = authMode === "login" ? { email, password } : { email, password, business_name: businessName };
       const res = await apiFetch<{ token: string }>(path, { method: "POST", body: JSON.stringify(body) });
       setToken(res.token);
-      setDemoMode(false);
       setAuthed(true);
-    } catch {
-      enterDemoMode();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Authentication failed");
     }
   }
 
@@ -257,77 +323,151 @@ export default function App() {
     e.preventDefault();
     setError("");
     setNotice("");
-    if (demoMode) {
-      const id = crypto.randomUUID();
-      const created: Invoice = {
-        id,
-        merchant_id: "demo",
-        tier: "pooled",
-        chain: invChain,
-        asset: invAsset,
-        fiat_currency: "USD",
-        fiat_amount: invFiat,
-        quote_rate: "1.0000",
-        expected_amount: `${Number(invFiat).toFixed(2)}01`,
-        paid_amount: "0",
-        fee_amount: "0",
-        net_amount: "0",
-        deposit_address: "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
-        status: "pending",
-        confirmations: 0,
-        required_confirmations: 5,
-        checkout_url: `${CHECKOUT_URL}/?id=${id}`,
-        expires_at: new Date(Date.now() + 900_000).toISOString(),
-        created_at: new Date().toISOString()
-      };
-      setInvoices((prev) => [created, ...prev]);
-      setNotice(`Demo invoice ${id.slice(0, 8)} created (${created.expected_amount} ${created.asset})`);
-      return;
-    }
     try {
+      const tier = settlementMode === "non_custodial" ? "dedicated" : settlementMode === "custodial" ? "pooled" : undefined;
       const created = await apiFetch<Invoice>("/v1/invoices", {
         method: "POST",
-        body: JSON.stringify({ chain: invChain, asset: invAsset, fiat_amount: Number(invFiat) })
+        body: JSON.stringify({ chain: invChain, asset: invAsset, fiat_amount: Number(invFiat), ...(tier ? { tier } : {}) })
       });
       setNotice(`Invoice ${created.id.slice(0, 8)} created (${created.expected_amount} ${created.asset})`);
       await loadAll();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to create invoice");
+      handleAuthError(e, "Failed to create invoice");
     }
   }
+
+  useEffect(() => {
+    if (!activationInvoice?.expires_at) {
+      setActivationSecondsLeft(0);
+      return;
+    }
+    const updateTimer = () => {
+      const diff = Math.max(0, Math.floor((new Date(activationInvoice.expires_at).getTime() - Date.now()) / 1000));
+      setActivationSecondsLeft(diff);
+    };
+    updateTimer();
+    const id = setInterval(updateTimer, 1000);
+    return () => clearInterval(id);
+  }, [activationInvoice?.expires_at]);
+
+  useEffect(() => {
+    if (!authed) return;
+    const isLive = activationInvoice && (activationInvoice.status === "pending" || activationInvoice.status === "confirming");
+    if (!activationModalOpen && !isLive) return;
+    const poll = setInterval(async () => {
+      try {
+        const res = await apiFetch<{ unlocked: boolean; setup_fee_usd: number; active_invoice?: Invoice | null; latest_invoice?: Invoice | null }>(
+          "/v1/merchant/non-custodial/status"
+        );
+        if (res.setup_fee_usd) setActivationFeeUsd(res.setup_fee_usd);
+        const inv = res.active_invoice || res.latest_invoice || null;
+        if (inv) setActivationInvoice(inv);
+        if (res.unlocked) {
+          setNonCustodialUnlocked(true);
+          setSettlementMode("hybrid");
+          setNotice("Non-Custodial Tier unlocked ($1 one-time payment confirmed) — Non-Custodial & Hybrid modes are now active.");
+          await loadAll();
+        }
+      } catch {
+        // ignore transient poll errors
+      }
+    }, 4000);
+    return () => clearInterval(poll);
+  }, [activationModalOpen, activationInvoice?.id, activationInvoice?.status, authed]);
 
   async function handleActivateAllNonCustodial() {
     setError("");
     setNotice("");
-    if (demoMode) {
-      setMerchantChains((prev) =>
-        prev.map((c) => {
-          const mockAddr =
-            c.spec.id === "tron"
-              ? "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7"
-              : c.spec.id === "litecoin"
-                ? "ltc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
-                : c.spec.id === "ton"
-                  ? "EQBvW8Z5huBkMJYdnfAEM5JqTNkuWX3diqYENkWsIL0XggGG"
-                  : "0x9B3a54D092f11cE285b1bE85b02c78939A3C0011";
-          return { ...c, tier: "dedicated", dedicated_address: mockAddr };
-        })
-      );
-      setNonCustodialUnlocked(true);
-      setSettlementMode("hybrid");
-      setNotice("Non-Custodial Tier unlocked ($1 one-time) — Non-Custodial and Hybrid modes are now available.");
-      return;
-    }
+    setActivationError("");
+    setActivationCancelConfirm(false);
+    setActivationLoading(true);
+    setActivationModalOpen(true);
     try {
-      for (const c of CHAIN_REGISTRY) {
-        await apiFetch(`/v1/merchant/chains/${c.id}/activate`, { method: "POST" });
+      const res = await apiFetch<{ status: string; setup_fee_usd?: number; invoice?: Invoice }>("/v1/merchant/non-custodial/checkout", {
+        method: "POST",
+        body: JSON.stringify({})
+      });
+      if (res.setup_fee_usd) setActivationFeeUsd(res.setup_fee_usd);
+      if (res.status === "already_activated") {
+        setNonCustodialUnlocked(true);
+        setSettlementMode("hybrid");
+        setActivationModalOpen(false);
+        setNotice("Non-Custodial Tier is already activated for your account.");
+        await loadAll();
+        return;
       }
-      setNonCustodialUnlocked(true);
-      setSettlementMode("hybrid");
-      setNotice("Non-Custodial Tier activated ($1 one-time) — all chains unlocked.");
-      await loadAll();
+      if (res.invoice) {
+        setActivationInvoice(res.invoice);
+        if (res.invoice.chain) setActivationChain(res.invoice.chain);
+        if (res.invoice.asset) setActivationAsset(res.invoice.asset);
+      }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Activation failed");
+      setActivationError(e instanceof Error ? e.message : "Failed to initialize activation checkout");
+    } finally {
+      setActivationLoading(false);
+    }
+  }
+
+  async function handleSelectActivationAsset(chainId: string, assetSym: string) {
+    if (!activationInvoice) return;
+    setActivationError("");
+    setActivationLoading(true);
+    setActivationCancelConfirm(false);
+    try {
+      const data = await apiFetch<{ invoice: Invoice }>(`/v1/checkout/${activationInvoice.id}/select`, {
+        method: "POST",
+        body: JSON.stringify({ chain: chainId, asset: assetSym })
+      });
+      if (data.invoice) {
+        setActivationInvoice(data.invoice);
+        setActivationChain(data.invoice.chain);
+        setActivationAsset(data.invoice.asset);
+      }
+    } catch (e: unknown) {
+      setActivationError(e instanceof Error ? e.message : "Failed to select payment network");
+    } finally {
+      setActivationLoading(false);
+    }
+  }
+
+  async function handleStartFreshActivationInvoice() {
+    setActivationError("");
+    setActivationLoading(true);
+    setActivationCancelConfirm(false);
+    try {
+      const res = await apiFetch<{ status: string; setup_fee_usd?: number; invoice?: Invoice }>("/v1/merchant/non-custodial/checkout", {
+        method: "POST",
+        body: JSON.stringify({ chain: activationChain, asset: activationAsset })
+      });
+      if (res.status === "already_activated") {
+        setNonCustodialUnlocked(true);
+        setSettlementMode("hybrid");
+        setActivationModalOpen(false);
+        await loadAll();
+        return;
+      }
+      if (res.invoice) setActivationInvoice(res.invoice);
+    } catch (e: unknown) {
+      setActivationError(e instanceof Error ? e.message : "Failed to create fresh activation invoice");
+    } finally {
+      setActivationLoading(false);
+    }
+  }
+
+  async function handleCancelActivationInvoice() {
+    if (!activationInvoice) return;
+    setActivationError("");
+    setActivationLoading(true);
+    try {
+      await apiFetch(`/v1/merchant/non-custodial/checkout/${activationInvoice.id}/cancel`, { method: "POST" });
+      setActivationInvoice({ ...activationInvoice, status: "cancelled" });
+      setActivationCancelConfirm(false);
+      setActivationModalOpen(false);
+      setNotice("Pending activation invoice cancelled. You can restart anytime.");
+    } catch (e: unknown) {
+      setActivationError(e instanceof Error ? e.message : "Could not cancel invoice");
+    } finally {
+      setActivationLoading(false);
     }
   }
 
@@ -335,25 +475,6 @@ export default function App() {
     e.preventDefault();
     setError("");
     setNotice("");
-    if (demoMode) {
-      const id = crypto.randomUUID();
-      const p: Payout = {
-        id,
-        merchant_id: "demo",
-        idempotency_key: `dash-${id.slice(0, 8)}`,
-        chain: payChain,
-        asset: payAsset,
-        to_address: payTo,
-        amount: payAmount,
-        fee_amount: "0",
-        status: "broadcasted",
-        created_at: new Date().toISOString()
-      };
-      setPayouts((prev) => [p, ...prev]);
-      setNotice(`Demo payout ${id.slice(0, 8)} queued (${p.status})`);
-      setShowPayoutModal(false);
-      return;
-    }
     try {
       const idempKey = `dash-${crypto.randomUUID()}`;
       const p = await apiFetch<Payout>("/v1/payouts", {
@@ -365,46 +486,69 @@ export default function App() {
       setShowPayoutModal(false);
       await loadAll();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Payout failed");
+      handleAuthError(e, "Payout failed");
     }
   }
 
   async function handleCreateKey() {
-    if (demoMode) {
-      const raw = `gtl_live_demo_${Math.random().toString(36).slice(2, 12)}`;
-      setNewApiKeyRaw(raw);
-      setApiKeys((prev) => [
-        { id: crypto.randomUUID(), name: `Key ${new Date().toLocaleDateString()}`, prefix: raw.slice(0, 16), is_active: true, created_at: new Date().toISOString() },
-        ...prev
-      ]);
-      return;
+    setError("");
+    try {
+      const res = await apiFetch<{ key: string }>("/v1/merchant/api-keys", {
+        method: "POST",
+        body: JSON.stringify({ name: `Key ${new Date().toLocaleDateString()}` })
+      });
+      setNewApiKeyRaw(res.key);
+      await loadAll();
+    } catch (e: unknown) {
+      handleAuthError(e, "Failed to create API key");
     }
-    const res = await apiFetch<{ key: string }>("/v1/merchant/api-keys", {
-      method: "POST",
-      body: JSON.stringify({ name: `Key ${new Date().toLocaleDateString()}` })
-    });
-    setNewApiKeyRaw(res.key);
-    await loadAll();
+  }
+
+  async function handleRevokeKey(id: string) {
+    setError("");
+    try {
+      await apiFetch(`/v1/merchant/api-keys/${id}`, { method: "DELETE" });
+      setNotice("API key revoked");
+      await loadAll();
+    } catch (e: unknown) {
+      handleAuthError(e, "Failed to revoke API key");
+    }
   }
 
   async function handleSaveWebhook(e: React.FormEvent) {
     e.preventDefault();
-    if (demoMode) {
-      setNotice("Webhook URL saved (Demo)");
-      return;
+    setError("");
+    try {
+      await apiFetch("/v1/merchant/webhook", { method: "PUT", body: JSON.stringify({ webhook_url: whUrl }) });
+      setNotice("Webhook URL saved");
+      await loadAll();
+    } catch (e: unknown) {
+      handleAuthError(e, "Failed to save webhook URL");
     }
-    await apiFetch("/v1/merchant/webhook", { method: "PUT", body: JSON.stringify({ webhook_url: whUrl }) });
-    setNotice("Webhook URL saved");
-    await loadAll();
   }
 
   async function handleTestWebhook() {
-    if (demoMode) {
-      setNotice("Test webhook simulated with HMAC-SHA256 signature");
-      return;
+    setError("");
+    try {
+      await apiFetch("/v1/merchant/webhook/test", { method: "POST" });
+      setNotice("Test webhook dispatched with HMAC-SHA256 signature");
+    } catch (e: unknown) {
+      handleAuthError(e, "Failed to send test webhook");
     }
-    await apiFetch("/v1/merchant/webhook/test", { method: "POST" });
-    setNotice("Test webhook dispatched with HMAC-SHA256 signature");
+  }
+
+  async function handleSelectSettlementMode(mode: SettlementMode) {
+    setError("");
+    try {
+      await apiFetch("/v1/merchant/settlement-mode", {
+        method: "PUT",
+        body: JSON.stringify({ settlement_mode: mode })
+      });
+      setSettlementMode(mode);
+      setNotice(`Saved default settlement mode: ${mode.replace("_", "-")}`);
+    } catch (e: unknown) {
+      handleAuthError(e, "Failed to update settlement mode");
+    }
   }
 
   if (!authed) {
@@ -486,7 +630,7 @@ export default function App() {
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                   <button
                     type="button"
-                    onClick={() => enterDemoMode()}
+                    onClick={() => { window.location.href = `${API_BASE}/v1/auth/oauth/google`; }}
                     className="btn btn-soft"
                     style={{ background: "#ffffff", border: "1px solid rgba(15,23,42,0.1)", color: "var(--ink)", padding: "10px 12px" }}
                   >
@@ -500,7 +644,7 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => enterDemoMode()}
+                    onClick={() => { window.location.href = `${API_BASE}/v1/auth/oauth/github`; }}
                     className="btn btn-soft"
                     style={{ background: "#ffffff", border: "1px solid rgba(15,23,42,0.1)", color: "var(--ink)", padding: "10px 12px" }}
                   >
@@ -529,10 +673,12 @@ export default function App() {
               </div>
             )}
 
-            <div>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Email Address</label>
-              <input className="dash-input" type="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </div>
+            {authMode !== "reset" && (
+              <div>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Email Address</label>
+                <input className="dash-input" type="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+              </div>
+            )}
 
             {authMode !== "forgot" && (
               <div>
@@ -568,7 +714,7 @@ export default function App() {
               </div>
             )}
 
-            {authMode === "register" && (
+            {(authMode === "register" || authMode === "reset") && (
               <div>
                 <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Confirm Password</label>
                 <input
@@ -582,10 +728,10 @@ export default function App() {
             )}
 
             <button type="submit" className="btn btn-primary" style={{ width: "100%", padding: "12px 18px" }}>
-              {authMode === "login" ? "Sign In" : authMode === "register" ? "Create Account" : "Send Reset Link"}
+              {authMode === "login" ? "Sign In" : authMode === "register" ? "Create Account" : authMode === "reset" ? "Update Password" : "Send Reset Link"}
             </button>
 
-            {authMode === "forgot" && (
+            {(authMode === "forgot" || authMode === "reset") && (
               <button
                 type="button"
                 onClick={() => { setAuthMode("login"); setError(""); setAuthNotice(""); }}
@@ -595,17 +741,6 @@ export default function App() {
                 Back to Sign In
               </button>
             )}
-
-            <div style={{ borderTop: "1px solid rgba(15,23,42,0.06)", paddingTop: 14 }}>
-              <button
-                type="button"
-                onClick={enterDemoMode}
-                className="btn btn-soft"
-                style={{ width: "100%", color: "var(--primary)", background: "var(--primary-soft)" }}
-              >
-                Enter UI Preview (No Backend Required)
-              </button>
-            </div>
           </form>
         </div>
       </div>
@@ -649,9 +784,6 @@ export default function App() {
             <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 10px 24px" }}>
               <img src="/gately-logo.png" alt="Gately" width={30} height={30} style={{ display: "block", objectFit: "contain" }} />
               <strong className="font-display" style={{ fontSize: 20, letterSpacing: "-0.02em" }}>Gately</strong>
-              {demoMode && (
-                <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: "var(--primary-soft)", color: "var(--primary)" }}>DEMO</span>
-              )}
             </div>
 
             <nav style={{ display: "grid", gap: 4 }}>
@@ -675,7 +807,7 @@ export default function App() {
               </div>
             )}
             <button
-              onClick={() => { setToken(null); setDemoMode(false); setAuthed(false); }}
+              onClick={() => { setToken(null); setAuthed(false); }}
               className="btn btn-soft"
               style={{ width: "100%", justifyContent: "center" }}
             >
@@ -948,9 +1080,16 @@ export default function App() {
                   </div>
                 )}
                 {apiKeys.map((k) => (
-                  <div key={k.id} style={{ display: "flex", justifyContent: "space-between", padding: "10px 0", borderBottom: "1px solid rgba(15,23,42,0.06)", fontSize: 13 }}>
+                  <div key={k.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: "1px solid rgba(15,23,42,0.06)", fontSize: 13, gap: 10 }}>
                     <span><strong>{k.name}</strong> (<code style={{ color: "var(--ink-secondary)" }}>{k.prefix}...</code>)</span>
-                    <span style={{ color: k.is_active ? "var(--emerald)" : "var(--danger)", fontWeight: 600 }}>{k.is_active ? "Active" : "Revoked"}</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <span style={{ color: k.is_active ? "var(--emerald)" : "var(--danger)", fontWeight: 600 }}>{k.is_active ? "Active" : "Revoked"}</span>
+                      {k.is_active && (
+                        <button type="button" className="btn btn-soft" style={{ padding: "4px 10px", fontSize: 12, color: "#b91c1c" }} onClick={() => handleRevokeKey(k.id)}>
+                          Revoke
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -988,10 +1127,76 @@ export default function App() {
                   </div>
                   {!nonCustodialUnlocked && (
                     <button className="btn btn-primary" onClick={handleActivateAllNonCustodial}>
-                      Activate Non-Custodial ($1 One-Time)
+                      {activationInvoice && (activationInvoice.status === "pending" || activationInvoice.status === "confirming") && activationSecondsLeft > 0
+                        ? "Resume $1 Activation Payment"
+                        : `Activate Non-Custodial ($${activationFeeUsd} One-Time)`}
                     </button>
                   )}
                 </div>
+
+                {!nonCustodialUnlocked && activationInvoice && (
+                  <div
+                    style={{
+                      marginBottom: 16,
+                      padding: "12px 16px",
+                      borderRadius: 12,
+                      background:
+                        activationInvoice.status === "underpaid"
+                          ? "#fef2f2"
+                          : activationInvoice.status === "confirming"
+                            ? "#eff6ff"
+                            : "#fffbeb",
+                      border:
+                        activationInvoice.status === "underpaid"
+                          ? "1px solid #fecaca"
+                          : activationInvoice.status === "confirming"
+                            ? "1px solid #bfdbfe"
+                            : "1px solid #fde68a",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: 10
+                    }}
+                  >
+                    <div style={{ fontSize: 13, color: "var(--ink)" }}>
+                      {activationInvoice.status === "confirming" && (
+                        <>
+                          <strong>Activation payment confirming:</strong> {activationInvoice.confirmations}/{activationInvoice.required_confirmations} confirmations on {activationInvoice.chain.toUpperCase()}.
+                        </>
+                      )}
+                      {activationInvoice.status === "pending" && activationSecondsLeft > 0 && (
+                        <>
+                          <strong>Activation payment pending:</strong>{" "}
+                          {activationInvoice.deposit_address
+                            ? `${activationInvoice.expected_amount} ${activationInvoice.asset} on ${activationInvoice.chain.toUpperCase()} (${Math.floor(activationSecondsLeft / 60)}:${String(activationSecondsLeft % 60).padStart(2, "0")} left)`
+                            : `Select a network to pay $${activationFeeUsd.toFixed(2)}.`}
+                        </>
+                      )}
+                      {activationInvoice.status === "underpaid" && (
+                        <>
+                          <strong>Underpaid activation invoice:</strong> Received {activationInvoice.paid_amount} {activationInvoice.asset} of {activationInvoice.expected_amount} {activationInvoice.asset}.
+                        </>
+                      )}
+                      {(activationInvoice.status === "expired" || activationInvoice.status === "cancelled" || (activationInvoice.status === "pending" && activationSecondsLeft === 0)) && (
+                        <>
+                          <strong>Previous activation invoice {activationInvoice.status === "cancelled" ? "cancelled" : "expired"}.</strong> Generate a fresh $${activationFeeUsd} invoice to unlock Non-Custodial mode.
+                        </>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-soft"
+                      onClick={() => {
+                        setActivationError("");
+                        setActivationCancelConfirm(false);
+                        setActivationModalOpen(true);
+                      }}
+                    >
+                      Open Checkout
+                    </button>
+                  </div>
+                )}
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 14 }}>
                   {(
@@ -1025,10 +1230,7 @@ export default function App() {
                         key={mode.id}
                         type="button"
                         disabled={mode.locked}
-                        onClick={() => {
-                          setSettlementMode(mode.id);
-                          setNotice(`Switched default mode to ${mode.title}`);
-                        }}
+                        onClick={() => handleSelectSettlementMode(mode.id)}
                         style={{
                           textAlign: "left",
                           padding: 18,
@@ -1108,6 +1310,264 @@ export default function App() {
               <button type="submit" className="btn btn-primary">Broadcast Payout</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {activationModalOpen && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setActivationCancelConfirm(false);
+              setActivationModalOpen(false);
+            }
+          }}
+          style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.5)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 20, zIndex: 70 }}
+        >
+          <div className="dash-card fade-in" style={{ width: "100%", maxWidth: 520, display: "grid", gap: 16, boxShadow: "var(--shadow-lg)", maxHeight: "90vh", overflowY: "auto" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+              <div>
+                <h3 style={{ fontSize: 19, marginBottom: 4 }}>Non-Custodial Tier Activation</h3>
+                <p style={{ fontSize: 13, color: "var(--ink-muted)" }}>
+                  One-time ${activationFeeUsd.toFixed(2)} USD payment to unlock isolated BIP-39 wallets &amp; 0% fee mode across all chains.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-soft"
+                onClick={() => {
+                  setActivationCancelConfirm(false);
+                  setActivationModalOpen(false);
+                }}
+                aria-label="Close activation checkout"
+              >
+                Close
+              </button>
+            </div>
+
+            {activationError && (
+              <div style={{ padding: "10px 12px", borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", fontSize: 13 }}>
+                {activationError}
+              </div>
+            )}
+
+            {nonCustodialUnlocked || activationInvoice?.status === "paid" || activationInvoice?.status === "overpaid" ? (
+              <div style={{ padding: 18, borderRadius: 12, background: "#ecfdf5", border: "1px solid #a7f3d0", display: "grid", gap: 8 }}>
+                <strong style={{ color: "#065f46", fontSize: 16 }}>Non-Custodial Tier Unlocked!</strong>
+                <p style={{ fontSize: 13, color: "#047857" }}>
+                  Your ${activationFeeUsd.toFixed(2)} payment has been confirmed. Non-Custodial and Hybrid settlement modes are now active across all supported chains.
+                </p>
+                <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 6 }}>
+                  <button type="button" className="btn btn-primary" onClick={() => setActivationModalOpen(false)}>
+                    Done
+                  </button>
+                </div>
+              </div>
+            ) : activationInvoice?.status === "confirming" ? (
+              <div style={{ padding: 16, borderRadius: 12, background: "#eff6ff", border: "1px solid #bfdbfe", display: "grid", gap: 8 }}>
+                <strong style={{ color: "#1e40af", fontSize: 15 }}>Payment Detected — Confirming On-Chain</strong>
+                <p style={{ fontSize: 13, color: "#1d4ed8" }}>
+                  Confirmations: <strong>{activationInvoice.confirmations} / {activationInvoice.required_confirmations}</strong> on {activationInvoice.chain.toUpperCase()}
+                </p>
+                {activationInvoice.tx_hash && (
+                  <div style={{ fontSize: 12, fontFamily: "monospace", wordBreak: "break-all", color: "var(--ink-secondary)" }}>
+                    Tx: {activationInvoice.tx_hash}
+                  </div>
+                )}
+                <p style={{ fontSize: 12, color: "var(--ink-muted)" }}>
+                  You can safely close this window—your account will unlock automatically once confirmations complete.
+                </p>
+              </div>
+            ) : activationInvoice?.status === "underpaid" ? (
+              <div style={{ padding: 16, borderRadius: 12, background: "#fef2f2", border: "1px solid #fecaca", display: "grid", gap: 10 }}>
+                <strong style={{ color: "#991b1b", fontSize: 15 }}>Underpaid Invoice Detected</strong>
+                <p style={{ fontSize: 13, color: "#7f1d1d" }}>
+                  Received <strong>{activationInvoice.paid_amount} {activationInvoice.asset}</strong>, but <strong>{activationInvoice.expected_amount} {activationInvoice.asset}</strong> was required. Underpaid invoices cannot auto-unlock.
+                </p>
+                <button type="button" className="btn btn-primary" disabled={activationLoading} onClick={handleStartFreshActivationInvoice}>
+                  {activationLoading ? "Creating..." : `Start New $${activationFeeUsd.toFixed(2)} Invoice`}
+                </button>
+              </div>
+            ) : !activationInvoice || activationInvoice.status === "expired" || activationInvoice.status === "cancelled" || (activationInvoice.status === "pending" && activationInvoice.expires_at && activationSecondsLeft === 0) ? (
+              <div style={{ padding: 16, borderRadius: 12, background: "var(--bg-soft)", border: "1px solid rgba(15,23,42,0.08)", display: "grid", gap: 12 }}>
+                <div style={{ fontSize: 13, color: "var(--ink-secondary)" }}>
+                  {activationInvoice ? `This activation invoice is ${activationInvoice.status === "cancelled" ? "cancelled" : "expired"}.` : "Ready to generate your $1 activation invoice."}
+                </div>
+                <button type="button" className="btn btn-primary" disabled={activationLoading} onClick={handleStartFreshActivationInvoice}>
+                  {activationLoading ? "Generating..." : `Generate Fresh $${activationFeeUsd.toFixed(2)} Invoice`}
+                </button>
+              </div>
+            ) : (
+              <>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                  <div>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>
+                      Payment Network
+                    </label>
+                    <select
+                      className="dash-input"
+                      value={activationChain}
+                      disabled={activationLoading}
+                      onChange={(e) => {
+                        const next = CHAIN_REGISTRY.find((c) => c.id === e.target.value);
+                        if (!next) return;
+                        setActivationChain(next.id);
+                        setActivationAsset(next.assets[0].symbol);
+                      }}
+                    >
+                      {CHAIN_REGISTRY.filter((c) => c.pooledSupported).map((c) => (
+                        <option key={c.id} value={c.id}>{c.name} ({c.standard})</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>
+                      Coin / Token
+                    </label>
+                    <select
+                      className="dash-input"
+                      value={activationAsset}
+                      disabled={activationLoading}
+                      onChange={(e) => setActivationAsset(e.target.value)}
+                    >
+                      {(CHAIN_REGISTRY.find((c) => c.id === activationChain)?.assets || []).map((a) => (
+                        <option key={a.symbol} value={a.symbol}>{a.symbol}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {(!activationInvoice.deposit_address ||
+                  activationInvoice.chain !== activationChain ||
+                  activationInvoice.asset !== activationAsset) && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={activationLoading}
+                    onClick={() => handleSelectActivationAsset(activationChain, activationAsset)}
+                  >
+                    {activationLoading
+                      ? "Generating Deposit Address..."
+                      : activationInvoice.deposit_address
+                        ? `Switch Payment to ${activationAsset} on ${activationChain.toUpperCase()}`
+                        : `Continue with ${activationAsset} on ${activationChain.toUpperCase()}`}
+                  </button>
+                )}
+
+                {activationInvoice.deposit_address && (
+                  <div style={{ padding: 16, borderRadius: 12, background: "var(--bg-soft)", border: "1px solid rgba(15,23,42,0.08)", display: "grid", gap: 12 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
+                      <span style={{ fontWeight: 700, color: "var(--primary)" }}>
+                        {activationInvoice.chain.toUpperCase()} • {activationInvoice.asset}
+                      </span>
+                      <span style={{ fontWeight: 600, color: activationSecondsLeft < 120 ? "#dc2626" : "var(--ink-secondary)" }}>
+                        Expires in {Math.floor(activationSecondsLeft / 60)}:{String(activationSecondsLeft % 60).padStart(2, "0")}
+                      </span>
+                    </div>
+
+                    <div>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: "var(--ink-muted)", marginBottom: 4 }}>
+                        EXACT AMOUNT TO SEND (DO NOT ROUND)
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                        <code style={{ fontSize: 16, fontWeight: 700, color: "var(--ink)" }}>
+                          {activationInvoice.expected_amount} {activationInvoice.asset}
+                        </code>
+                        <button
+                          type="button"
+                          className="btn btn-soft"
+                          onClick={() => copyText("act-amt", activationInvoice.expected_amount)}
+                        >
+                          {copiedId === "act-amt" ? "Copied" : "Copy"}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: "var(--ink-muted)", marginBottom: 4 }}>
+                        DEPOSIT ADDRESS
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                        <code style={{ fontSize: 12.5, wordBreak: "break-all", color: "var(--ink)" }}>
+                          {activationInvoice.deposit_address}
+                        </code>
+                        <button
+                          type="button"
+                          className="btn btn-soft"
+                          onClick={() => copyText("act-addr", activationInvoice.deposit_address)}
+                        >
+                          {copiedId === "act-addr" ? "Copied" : "Copy"}
+                        </button>
+                      </div>
+                    </div>
+
+                    {activationInvoice.memo_tag && (
+                      <div style={{ padding: 10, borderRadius: 8, background: "#fffbeb", border: "1px solid #fde68a" }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: "#92400e", marginBottom: 4 }}>
+                          REQUIRED MEMO / COMMENT TAG
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                          <code style={{ fontSize: 13, fontWeight: 700, color: "#78350f" }}>{activationInvoice.memo_tag}</code>
+                          <button
+                            type="button"
+                            className="btn btn-soft"
+                            onClick={() => copyText("act-memo", activationInvoice.memo_tag || "")}
+                          >
+                            {copiedId === "act-memo" ? "Copied" : "Copy"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, paddingTop: 4 }}>
+                      <a
+                        href={`${CHECKOUT_URL}/?id=${activationInvoice.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-soft"
+                        style={{ textDecoration: "none" }}
+                      >
+                        Open Hosted QR Checkout ↗
+                      </a>
+                      <span style={{ fontSize: 12, color: "var(--ink-muted)" }}>
+                        Closing this modal keeps your invoice active.
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                  {!activationCancelConfirm ? (
+                    <button
+                      type="button"
+                      className="btn btn-soft"
+                      style={{ color: "#b91c1c" }}
+                      disabled={activationLoading}
+                      onClick={() => setActivationCancelConfirm(true)}
+                    >
+                      Cancel Invoice
+                    </button>
+                  ) : (
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <span style={{ fontSize: 12, color: "#991b1b" }}>Already sent funds? Don&apos;t cancel.</span>
+                      <button
+                        type="button"
+                        className="btn btn-soft"
+                        style={{ color: "#b91c1c", borderColor: "#fecaca" }}
+                        disabled={activationLoading}
+                        onClick={handleCancelActivationInvoice}
+                      >
+                        Confirm Cancel
+                      </button>
+                      <button type="button" className="btn btn-soft" onClick={() => setActivationCancelConfirm(false)}>
+                        Keep
+                      </button>
+                    </div>
+                  )}
+                  <span style={{ fontSize: 12, color: "var(--ink-muted)" }}>Auto-checking every 4s…</span>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       )}
     </div>
