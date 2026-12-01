@@ -23,6 +23,15 @@ interface MerchantChainRow {
   dedicated_address?: string;
 }
 
+interface WebhookEndpoint {
+  id: string;
+  name: string;
+  url: string;
+  secret: string;
+  is_active: boolean;
+  created_at: string;
+}
+
 const DEMO_ME = {
   email: "founder@gately.top",
   business_name: "Acme Crypto Store (Demo)",
@@ -178,6 +187,10 @@ export default function App() {
   const [payAmount, setPayAmount] = useState("");
 
   const [whUrl, setWhUrl] = useState("");
+  const [webhooks, setWebhooks] = useState<WebhookEndpoint[]>([]);
+  const [newWhName, setNewWhName] = useState("");
+  const [newWhUrl, setNewWhUrl] = useState("");
+  const [invWebhookId, setInvWebhookId] = useState("");
 
   function copyText(id: string, text: string) {
     navigator.clipboard.writeText(text);
@@ -197,7 +210,7 @@ export default function App() {
 
   async function loadAll() {
     try {
-      const [meRes, balRes, ledRes, invRes, payRes, chRes, keyRes, ncStatus] = await Promise.all([
+      const [meRes, balRes, ledRes, invRes, payRes, chRes, keyRes, ncStatus, whRes] = await Promise.all([
         apiFetch<{ email: string; business_name: string; webhook_url: string; webhook_secret: string; settlement_mode?: SettlementMode }>("/v1/merchant/me"),
         apiFetch<{ balances: MerchantBalance[] }>("/v1/merchant/balances"),
         apiFetch<{ entries: LedgerEntry[] }>("/v1/merchant/ledger"),
@@ -207,7 +220,8 @@ export default function App() {
         apiFetch<{ api_keys: ApiKeyInfo[] }>("/v1/merchant/api-keys"),
         apiFetch<{ unlocked: boolean; setup_fee_usd: number; active_invoice?: Invoice | null; latest_invoice?: Invoice | null }>(
           "/v1/merchant/non-custodial/status"
-        ).catch(() => null)
+        ).catch(() => null),
+        apiFetch<{ webhooks: WebhookEndpoint[] }>("/v1/merchant/webhooks").catch(() => ({ webhooks: [] }))
       ]);
       setMe(meRes);
       setWhUrl(meRes.webhook_url || "");
@@ -219,6 +233,7 @@ export default function App() {
       const chainsList = chRes.chains || [];
       setMerchantChains(chainsList);
       setApiKeys(keyRes.api_keys || []);
+      setWebhooks(whRes?.webhooks || []);
       const hasDedicated = chainsList.some((c) => c.tier === "dedicated");
       if (ncStatus) {
         setNonCustodialUnlocked(ncStatus.unlocked || hasDedicated);
@@ -327,7 +342,13 @@ export default function App() {
       const tier = settlementMode === "non_custodial" ? "dedicated" : settlementMode === "custodial" ? "pooled" : undefined;
       const created = await apiFetch<Invoice>("/v1/invoices", {
         method: "POST",
-        body: JSON.stringify({ chain: invChain, asset: invAsset, fiat_amount: Number(invFiat), ...(tier ? { tier } : {}) })
+        body: JSON.stringify({
+          chain: invChain,
+          asset: invAsset,
+          fiat_amount: Number(invFiat),
+          ...(tier ? { tier } : {}),
+          ...(invWebhookId ? { webhook_id: invWebhookId } : {})
+        })
       });
       setNotice(`Invoice ${created.id.slice(0, 8)} created (${created.expected_amount} ${created.asset})`);
       await loadAll();
@@ -534,6 +555,45 @@ export default function App() {
       setNotice("Test webhook dispatched with HMAC-SHA256 signature");
     } catch (e: unknown) {
       handleAuthError(e, "Failed to send test webhook");
+    }
+  }
+
+  async function handleCreateWebhookEndpoint(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    try {
+      await apiFetch("/v1/merchant/webhooks", {
+        method: "POST",
+        body: JSON.stringify({ name: newWhName || "Webhook Endpoint", url: newWhUrl })
+      });
+      setNewWhName("");
+      setNewWhUrl("");
+      setNotice("Webhook endpoint created");
+      await loadAll();
+    } catch (e: unknown) {
+      handleAuthError(e, "Failed to create webhook endpoint");
+    }
+  }
+
+  async function handleDeleteWebhookEndpoint(id: string) {
+    setError("");
+    try {
+      await apiFetch(`/v1/merchant/webhooks/${id}`, { method: "DELETE" });
+      if (invWebhookId === id) setInvWebhookId("");
+      setNotice("Webhook endpoint removed");
+      await loadAll();
+    } catch (e: unknown) {
+      handleAuthError(e, "Failed to delete webhook endpoint");
+    }
+  }
+
+  async function handleTestWebhookEndpoint(id: string) {
+    setError("");
+    try {
+      await apiFetch(`/v1/merchant/webhooks/${id}/test`, { method: "POST" });
+      setNotice(`Test event queued for webhook ${id.slice(0, 8)}`);
+    } catch (e: unknown) {
+      handleAuthError(e, "Failed to test webhook endpoint");
     }
   }
 
@@ -896,6 +956,15 @@ export default function App() {
                     <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Amount (USD)</label>
                     <input className="dash-input" type="number" step="0.01" min="0.2" value={invFiat} onChange={(e) => setInvFiat(e.target.value)} />
                   </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Webhook (Optional)</label>
+                    <select className="dash-input" value={invWebhookId} onChange={(e) => setInvWebhookId(e.target.value)}>
+                      <option value="">None (Poll status only)</option>
+                      {webhooks.map((w) => (
+                        <option key={w.id} value={w.id}>{w.name} ({w.id.slice(0, 8)})</option>
+                      ))}
+                    </select>
+                  </div>
                   <button type="submit" className="btn btn-primary" style={{ height: 42 }}>Create Invoice</button>
                 </form>
               </div>
@@ -1095,21 +1164,60 @@ export default function App() {
               </div>
 
               <div className="dash-card">
-                <h3 style={{ marginBottom: 10, fontSize: 17 }}>Webhooks (HMAC-SHA256)</h3>
-                {me && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 13, color: "var(--ink-secondary)", marginBottom: 14 }}>
-                    <span>Signing Secret:</span>
-                    <code style={{ background: "var(--bg-soft)", padding: "4px 8px", borderRadius: 6, color: "var(--ink)" }}>{me.webhook_secret}</code>
-                    <button className="btn btn-soft" style={{ padding: "4px 10px", fontSize: 12 }} onClick={() => copyText("whsec", me.webhook_secret)}>
-                      {copiedId === "whsec" ? "Copied" : "Copy"}
-                    </button>
+                <h3 style={{ marginBottom: 6, fontSize: 17 }}>Webhooks (HMAC-SHA256)</h3>
+                <p style={{ fontSize: 12.5, color: "var(--ink-muted)", marginBottom: 14 }}>
+                  Create multiple webhook endpoints and pass <code>webhook_id</code> on <code>POST /v1/invoices</code>. Invoices without a <code>webhook_id</code> do not send webhooks (poll <code>GET /v1/invoices/&#123;id&#125;</code> instead).
+                </p>
+
+                <form onSubmit={handleCreateWebhookEndpoint} style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
+                  <input className="dash-input" style={{ width: 180 }} placeholder="Label (e.g. Store A)" value={newWhName} onChange={(e) => setNewWhName(e.target.value)} required />
+                  <input className="dash-input" style={{ flex: 1, minWidth: 240 }} placeholder="https://yourstore.com/webhooks/gately" value={newWhUrl} onChange={(e) => setNewWhUrl(e.target.value)} required />
+                  <button type="submit" className="btn btn-primary">Add Webhook</button>
+                </form>
+
+                {webhooks.length === 0 ? (
+                  <p style={{ fontSize: 13, color: "var(--ink-muted)", marginBottom: 12 }}>No webhooks saved yet. Create one above to get its <code>webhook_id</code>.</p>
+                ) : (
+                  <div style={{ display: "grid", gap: 10, marginBottom: 16 }}>
+                    {webhooks.map((w) => (
+                      <div key={w.id} style={{ padding: 12, borderRadius: 10, background: "var(--bg-soft)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                        <div style={{ display: "grid", gap: 4 }}>
+                          <div style={{ fontSize: 13.5, fontWeight: 700 }}>{w.name}</div>
+                          <div style={{ fontSize: 12, color: "var(--ink-secondary)", wordBreak: "break-all" }}>{w.url}</div>
+                          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 11.5, color: "var(--ink-muted)" }}>
+                            <span>ID: <code style={{ color: "var(--ink)" }}>{w.id}</code></span>
+                            <span>Secret: <code style={{ color: "var(--ink)" }}>{w.secret}</code></span>
+                          </div>
+                        </div>
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          <button type="button" className="btn btn-soft" style={{ padding: "5px 10px", fontSize: 12 }} onClick={() => copyText(`whid-${w.id}`, w.id)}>
+                            {copiedId === `whid-${w.id}` ? "Copied ID" : "Copy ID"}
+                          </button>
+                          <button type="button" className="btn btn-soft" style={{ padding: "5px 10px", fontSize: 12 }} onClick={() => copyText(`whsec-${w.id}`, w.secret)}>
+                            {copiedId === `whsec-${w.id}` ? "Copied Secret" : "Copy Secret"}
+                          </button>
+                          <button type="button" className="btn btn-soft" style={{ padding: "5px 10px", fontSize: 12 }} onClick={() => handleTestWebhookEndpoint(w.id)}>
+                            Test
+                          </button>
+                          <button type="button" className="btn btn-soft" style={{ padding: "5px 10px", fontSize: 12, color: "#b91c1c" }} onClick={() => handleDeleteWebhookEndpoint(w.id)}>
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
-                <form onSubmit={handleSaveWebhook} style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  <input className="dash-input" style={{ flex: 1, minWidth: 260 }} placeholder="https://yourstore.com/webhooks/gately" value={whUrl} onChange={(e) => setWhUrl(e.target.value)} />
-                  <button type="submit" className="btn btn-primary">Save URL</button>
-                  <button type="button" onClick={handleTestWebhook} className="btn btn-soft">Send Test Webhook</button>
-                </form>
+
+                {me && (
+                  <details style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
+                    <summary style={{ cursor: "pointer", marginBottom: 8 }}>Legacy Single Webhook URL (optional)</summary>
+                    <form onSubmit={handleSaveWebhook} style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 8 }}>
+                      <input className="dash-input" style={{ flex: 1, minWidth: 260 }} placeholder="https://yourstore.com/webhooks/gately" value={whUrl} onChange={(e) => setWhUrl(e.target.value)} />
+                      <button type="submit" className="btn btn-soft">Save URL</button>
+                      <button type="button" onClick={handleTestWebhook} className="btn btn-soft">Test</button>
+                    </form>
+                  </details>
+                )}
               </div>
             </div>
           )}
