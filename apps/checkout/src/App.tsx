@@ -7,26 +7,22 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
 const COOKIE_KEY = "gately_active_invoice";
 
 function setInvoiceCookie(id: string) {
-  document.cookie = `${COOKIE_KEY}=${encodeURIComponent(id)}; Max-Age=900; Path=/; SameSite=Lax`;
   try {
-    localStorage.setItem(COOKIE_KEY, id);
+    sessionStorage.setItem(COOKIE_KEY, id);
   } catch {}
 }
 
 function getSavedInvoiceId(): string {
-  const match = document.cookie.match(new RegExp(`(?:^|; )${COOKIE_KEY}=([^;]*)`));
-  if (match && match[1]) return decodeURIComponent(match[1]);
   try {
-    return localStorage.getItem(COOKIE_KEY) || "";
+    return sessionStorage.getItem(COOKIE_KEY) || "";
   } catch {
     return "";
   }
 }
 
 function clearInvoiceCookie() {
-  document.cookie = `${COOKIE_KEY}=; Max-Age=0; Path=/; SameSite=Lax`;
   try {
-    localStorage.removeItem(COOKIE_KEY);
+    sessionStorage.removeItem(COOKIE_KEY);
   } catch {}
 }
 
@@ -37,41 +33,11 @@ function getInvoiceIdFromURL(): string {
   return params.get("id") || "";
 }
 
-const DEMO_INVOICE: Invoice = {
-  id: "demo-checkout-001",
-  merchant_id: "demo",
-  external_id: "order_1042",
-  tier: "pooled",
-  chain: "bsc",
-  asset: "USDT",
-  fiat_currency: "USD",
-  fiat_amount: "12.50",
-  quote_rate: "1.0000",
-  expected_amount: "12.5001",
-  paid_amount: "0",
-  fee_amount: "0",
-  net_amount: "0",
-  deposit_address: "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
-  status: "pending",
-  confirmations: 0,
-  required_confirmations: 5,
-  checkout_url: window.location.href,
-  expires_at: new Date(Date.now() + 900_000).toISOString(),
-  created_at: new Date().toISOString()
-};
-
-function mockAddressForChain(chainId: string): string {
-  if (chainId === "tron") return "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7";
-  if (chainId === "ton") return "EQBvW8Z5huBkMJYdnfAEM5JqTNkuWX3diqYENkWsIL0XggGG";
-  if (chainId === "litecoin") return "ltc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
-  return "0x742d35Cc6634C0532925a3b844Bc454e4438f44e";
-}
-
 export default function App() {
   const urlId = getInvoiceIdFromURL();
   const [invoiceId, setInvoiceId] = useState<string>(() => urlId || getSavedInvoiceId());
   const [invoice, setInvoice] = useState<Invoice | null>(null);
-  const [isDemo, setIsDemo] = useState<boolean>(false);
+  const [selectingLoading, setSelectingLoading] = useState<boolean>(false);
   const [isFlexibleMode, setIsFlexibleMode] = useState<boolean>(false);
   const [selectingChain, setSelectingChain] = useState<boolean>(false);
   const [pickedChain, setPickedChain] = useState<string>("bsc");
@@ -104,7 +70,6 @@ export default function App() {
           if (!res.ok) throw new Error(data.error || "Invoice not found");
           if (!cancelled) {
             setError("");
-            setIsDemo(false);
             const inv = data.invoice as Invoice;
             setInvoice(inv);
             if (!inv.chain || !inv.deposit_address) {
@@ -113,7 +78,7 @@ export default function App() {
             }
             const diff = Math.max(0, Math.floor((new Date(inv.expires_at).getTime() - Date.now()) / 1000));
             setSecondsLeft(diff);
-            const done = inv.status === "paid" || inv.status === "overpaid" || inv.status === "underpaid" || inv.status === "expired" || inv.status === "cancelled";
+            const done = inv.status === "paid" || inv.status === "overpaid" || inv.status === "expired" || inv.status === "cancelled";
             if (done) {
               clearInvoiceCookie();
               return;
@@ -172,26 +137,12 @@ export default function App() {
   }
 
   async function handleConfirmSelection() {
-    if (!invoice) return;
+    if (!invoice || selectingLoading) return;
     const chainCfg = getChainById(pickedChain);
     if (!chainCfg) return;
 
-    if (isDemo) {
-      const isTon = pickedChain === "ton";
-      setInvoice({
-        ...invoice,
-        chain: pickedChain,
-        asset: pickedAsset,
-        tier: chainCfg.pooledSupported ? "pooled" : "dedicated",
-        deposit_address: mockAddressForChain(pickedChain),
-        memo_tag: isTon ? "GTL-7A9C21E0" : undefined,
-        expected_amount: pickedAsset === "USDT" || pickedAsset === "USDC" ? `${Number(invoice.fiat_amount).toFixed(2)}01` : "0.0203",
-        required_confirmations: chainCfg.requiredConfirmations
-      });
-      setSelectingChain(false);
-      return;
-    }
-
+    setSelectingLoading(true);
+    setError("");
     try {
       const res = await fetch(`${API_BASE}/v1/checkout/${invoice.id}/select`, {
         method: "POST",
@@ -204,6 +155,8 @@ export default function App() {
       setSelectingChain(false);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to select network");
+    } finally {
+      setSelectingLoading(false);
     }
   }
 
@@ -252,9 +205,6 @@ export default function App() {
           <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
             <img src="/gately-logo.png" alt="Gately" width={26} height={26} style={{ display: "block", objectFit: "contain" }} />
             <strong className="font-display" style={{ fontSize: 17 }}>Gately Pay</strong>
-            {isDemo && (
-              <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: "var(--primary-soft)", color: "var(--primary)" }}>PREVIEW</span>
-            )}
           </div>
           <span className="font-mono" style={{ fontSize: 13, fontWeight: 600, padding: "4px 10px", borderRadius: 999, background: secondsLeft < 120 ? "#fef2f2" : "var(--emerald-soft)", color: secondsLeft < 120 ? "#dc2626" : "var(--emerald)" }}>
             {isFinal ? invoice.status.toUpperCase() : `${mm}:${ss}`}
@@ -265,26 +215,6 @@ export default function App() {
         {!isFinal && (
           <div style={{ height: 4, borderRadius: 999, background: "var(--bg-muted)", overflow: "hidden", marginBottom: 14 }}>
             <div style={{ width: `${progressPct}%`, height: "100%", background: secondsLeft < 120 ? "#dc2626" : "var(--primary)", transition: "width 1s linear" }} />
-          </div>
-        )}
-
-        {/* Preview switcher: Fixed vs Flexible Checkout */}
-        {isDemo && !isFinal && (
-          <div style={{ display: "flex", gap: 6, background: "var(--bg-soft)", padding: 4, borderRadius: 10, marginBottom: 14 }}>
-            <button
-              type="button"
-              onClick={() => { setIsFlexibleMode(false); setSelectingChain(false); }}
-              style={{ flex: 1, padding: "6px 10px", borderRadius: 8, border: "none", fontSize: 12, fontWeight: 600, cursor: "pointer", background: !isFlexibleMode ? "#ffffff" : "transparent", boxShadow: !isFlexibleMode ? "0 2px 6px rgba(15,23,42,0.06)" : "none", color: "var(--ink)" }}
-            >
-              Fixed Checkout
-            </button>
-            <button
-              type="button"
-              onClick={() => { setIsFlexibleMode(true); setSelectingChain(true); }}
-              style={{ flex: 1, padding: "6px 10px", borderRadius: 8, border: "none", fontSize: 12, fontWeight: 600, cursor: "pointer", background: isFlexibleMode ? "#ffffff" : "transparent", boxShadow: isFlexibleMode ? "0 2px 6px rgba(15,23,42,0.06)" : "none", color: "var(--ink)" }}
-            >
-              Flexible (Customer Picks)
-            </button>
           </div>
         )}
 
@@ -370,6 +300,7 @@ export default function App() {
 
             <button
               type="button"
+              disabled={selectingLoading}
               onClick={handleConfirmSelection}
               style={{
                 width: "100%",
@@ -503,19 +434,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {isDemo && (
-                    <div style={{ display: "flex", gap: 8, paddingTop: 6, flexWrap: "wrap" }}>
-                      <button onClick={() => setInvoice({ ...invoice, status: "pending", confirmations: 0 })} style={{ flex: 1, padding: "7px 10px", borderRadius: 8, border: "none", background: "var(--bg-muted)", fontSize: 11.5, fontWeight: 600, cursor: "pointer" }}>
-                        Preview Pending
-                      </button>
-                      <button onClick={() => setInvoice({ ...invoice, status: "confirming", confirmations: 2 })} style={{ flex: 1, padding: "7px 10px", borderRadius: 8, border: "none", background: "var(--primary-soft)", color: "var(--primary)", fontSize: 11.5, fontWeight: 600, cursor: "pointer" }}>
-                        Preview Confirming
-                      </button>
-                      <button onClick={() => setInvoice({ ...invoice, status: "paid", confirmations: 5, paid_amount: invoice.expected_amount })} style={{ flex: 1, padding: "7px 10px", borderRadius: 8, border: "none", background: "var(--emerald-soft)", color: "var(--emerald)", fontSize: 11.5, fontWeight: 600, cursor: "pointer" }}>
-                        Preview Paid
-                      </button>
-                    </div>
-                  )}
                 </div>
               </>
             )}
