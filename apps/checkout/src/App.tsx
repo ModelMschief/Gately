@@ -425,9 +425,12 @@ export default function App() {
             {isPaid ? (
               <div style={{ textAlign: "center", padding: "24px 0" }}>
                 <div style={{ width: 54, height: 54, borderRadius: "50%", background: "var(--emerald-soft)", color: "var(--emerald)", display: "grid", placeItems: "center", fontSize: 26, fontWeight: 800, margin: "0 auto 12px" }}>✓</div>
-                <h2 style={{ marginBottom: 6, color: "var(--emerald)" }}>Payment Confirmed</h2>
+                <h2 style={{ marginBottom: 6, color: "var(--emerald)" }}>
+                  {invoice.status === "overpaid" ? "Payment Confirmed (Overpaid)" : "Payment Confirmed"}
+                </h2>
                 <p style={{ color: "var(--ink-secondary)", fontSize: 14 }}>
                   Received <strong className="font-mono">{invoice.paid_amount || invoice.expected_amount} {invoice.asset}</strong>
+                  {invoice.status === "overpaid" && ` (Expected ${invoice.expected_amount} ${invoice.asset})`}
                 </p>
                 {invoice.redirect_url && (
                   <a href={invoice.redirect_url} style={{ display: "inline-block", marginTop: 14, color: "var(--primary)", fontWeight: 600, fontSize: 14, textDecoration: "none" }}>
@@ -435,8 +438,27 @@ export default function App() {
                   </a>
                 )}
               </div>
+            ) : invoice.status === "expired" || invoice.status === "cancelled" ? (
+              <div style={{ textAlign: "center", padding: "24px 0" }}>
+                <h2 style={{ marginBottom: 6, color: "#b91c1c" }}>
+                  {invoice.status === "cancelled" ? "Invoice Cancelled" : "Invoice Expired"}
+                </h2>
+                <p style={{ color: "var(--ink-secondary)", fontSize: 13.5 }}>
+                  This payment window has closed. Please request a new checkout link from the merchant.
+                </p>
+              </div>
             ) : (
               <>
+                {invoice.status === "underpaid" && (
+                  <div style={{ padding: "12px 14px", borderRadius: 12, background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", fontSize: 13, marginBottom: 14 }}>
+                    <strong>Underpaid:</strong> Received <code className="font-mono">{invoice.paid_amount} {invoice.asset}</code> of{" "}
+                    <code className="font-mono">{invoice.expected_amount} {invoice.asset}</code>.{" "}
+                    Remaining balance:{" "}
+                    <strong className="font-mono">
+                      {Math.max(0, Number(invoice.expected_amount) - Number(invoice.paid_amount || "0")).toFixed(6)} {invoice.asset}
+                    </strong>
+                  </div>
+                )}
                 <div style={{ position: "relative", display: "grid", placeItems: "center", background: "#ffffff", padding: 14, borderRadius: 16, width: "fit-content", margin: "0 auto 18px", boxShadow: "0 4px 18px rgba(15,23,42,0.08)" }}>
                   <QRCodeSVG value={invoice.deposit_address} size={176} level="M" fgColor="#0b0f19" />
                   <div style={{ position: "absolute", width: 38, height: 38, borderRadius: 10, background: "#ffffff", padding: 5, display: "grid", placeItems: "center", boxShadow: "0 2px 8px rgba(15,23,42,0.16)" }}>
