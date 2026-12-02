@@ -651,7 +651,10 @@ export default function App() {
     return (
       <div className="auth-shell">
         <div className="auth-hero">
-          <img src="/hero-bg.jpg" alt="" className="auth-bg-img" />
+          <picture style={{ display: "contents" }}>
+            <source srcSet="/hero-bg.webp" type="image/webp" />
+            <img src="/hero-bg.jpg" alt="" className="auth-bg-img" width={1376} height={768} loading="eager" decoding="sync" fetchPriority="high" />
+          </picture>
           <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }} viewBox="0 0 900 900" preserveAspectRatio="xMidYMid slice">
             <path d="M-40 680 C 220 560, 420 760, 680 440 C 780 315, 840 340, 960 220" fill="none" stroke="rgba(37, 99, 235, 0.24)" strokeWidth="2.2" className="rail-flow" />
             <path d="M-40 760 C 260 660, 480 540, 740 590 C 830 610, 890 480, 960 400" fill="none" stroke="rgba(5, 150, 105, 0.22)" strokeWidth="2" className="rail-flow-slow" />

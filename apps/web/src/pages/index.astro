@@ -62,7 +62,7 @@ const faqSchema = {
   })),
 };
 ---
-<BaseLayout title="Gately — Multi-Chain Crypto Payment Gateway" jsonLd={[softwareSchema, faqSchema]}>
+<BaseLayout title="Gately — Multi-Chain Crypto Payment Gateway" jsonLd={[softwareSchema, faqSchema]} preloadImage="/hero-bg.webp">
   <style>
     .hero-wrap {
       position: relative;
@@ -84,6 +84,8 @@ const faqSchema = {
       height: 108%;
       object-fit: cover;
       opacity: 0.72;
+      transform: translate3d(0, 0, 0);
+      will-change: transform;
       animation: heroDrift 18s ease-in-out infinite alternate;
     }
     @keyframes heroDrift {
@@ -92,10 +94,12 @@ const faqSchema = {
     }
     .rail-flow {
       stroke-dasharray: 10 14;
+      will-change: stroke-dashoffset;
       animation: railDash 22s linear infinite;
     }
     .rail-flow-slow {
       stroke-dasharray: 6 18;
+      will-change: stroke-dashoffset;
       animation: railDash 30s linear infinite reverse;
     }
     @keyframes railDash {
@@ -175,7 +179,10 @@ const faqSchema = {
   <!-- HERO -->
   <section class="hero-wrap">
     <div class="hero-bg-anim" aria-hidden="true">
-      <img src="/hero-bg.jpg" alt="" class="hero-bg-img" loading="eager" decoding="async" />
+      <picture style="display:contents;">
+        <source srcset="/hero-bg.webp" type="image/webp" />
+        <img src="/hero-bg.jpg" alt="" class="hero-bg-img" width="1376" height="768" loading="eager" decoding="sync" fetchpriority="high" />
+      </picture>
       <svg style="position:absolute;inset:0;width:100%;height:100%;" viewBox="0 0 1440 680" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
         <path d="M-40 520 C 320 420, 620 610, 1020 340 C 1220 205, 1340 240, 1480 140" fill="none" stroke="rgba(37, 99, 235, 0.22)" stroke-width="2" class="rail-flow" />
         <path d="M-40 590 C 380 510, 740 430, 1100 470 C 1280 490, 1390 380, 1480 310" fill="none" stroke="rgba(5, 150, 105, 0.2)" stroke-width="1.8" class="rail-flow-slow" />

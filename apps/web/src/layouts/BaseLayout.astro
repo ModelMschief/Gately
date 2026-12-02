@@ -3,11 +3,13 @@ interface Props {
   title: string;
   description?: string;
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  preloadImage?: string;
 }
 const {
   title,
   description = "Gately — High-performance multi-chain crypto payment gateway. Start with 0.5% pooled checkout or $1 non-custodial dedicated wallets with 0% ongoing platform fee.",
   jsonLd,
+  preloadImage,
 } = Astro.props;
 
 const siteOrigin = (Astro.site?.toString() ?? "https://gately.top").replace(/\/+$/, "");
@@ -59,6 +61,9 @@ const allSchemas = [...baseSchemas, ...extraSchemas];
     {allSchemas.map((schema) => (
       <script type="application/ld+json" set:html={JSON.stringify(schema)} />
     ))}
+    {preloadImage && (
+      <link rel="preload" as="image" href={preloadImage} type="image/webp" fetchpriority="high" />
+    )}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />

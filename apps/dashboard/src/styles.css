@@ -141,6 +141,8 @@ code, pre, .font-mono {
   height: 108%;
   object-fit: cover;
   opacity: 0.78;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
   animation: heroDrift 18s ease-in-out infinite alternate;
   pointer-events: none;
 }
@@ -152,11 +154,13 @@ code, pre, .font-mono {
 
 .rail-flow {
   stroke-dasharray: 10 14;
+  will-change: stroke-dashoffset;
   animation: railDash 22s linear infinite;
 }
 
 .rail-flow-slow {
   stroke-dasharray: 6 18;
+  will-change: stroke-dashoffset;
   animation: railDash 30s linear infinite reverse;
 }
 
