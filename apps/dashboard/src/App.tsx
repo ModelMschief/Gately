@@ -176,7 +176,8 @@ export default function App() {
   const [activationSecondsLeft, setActivationSecondsLeft] = useState<number>(0);
   const [activationCancelConfirm, setActivationCancelConfirm] = useState<boolean>(false);
   const [activationError, setActivationError] = useState<string>("");
-  const [me, setMe] = useState<{ email: string; business_name: string; webhook_url: string; webhook_secret: string } | null>(null);
+  const [me, setMe] = useState<{ email: string; business_name: string; avatar_url?: string; webhook_url: string; webhook_secret: string } | null>(null);
+  const [avatarErr, setAvatarErr] = useState(false);
   const [balances, setBalances] = useState<MerchantBalance[]>([]);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -227,7 +228,7 @@ export default function App() {
   async function loadAll() {
     try {
       const [meRes, balRes, ledRes, invRes, payRes, chRes, keyRes, ncStatus, whRes, cbRes] = await Promise.all([
-        apiFetch<{ email: string; business_name: string; webhook_url: string; webhook_secret: string; settlement_mode?: SettlementMode }>("/v1/merchant/me"),
+        apiFetch<{ email: string; business_name: string; avatar_url?: string; webhook_url: string; webhook_secret: string; settlement_mode?: SettlementMode }>("/v1/merchant/me"),
         apiFetch<{ balances: MerchantBalance[] }>("/v1/merchant/balances"),
         apiFetch<{ entries: LedgerEntry[] }>("/v1/merchant/ledger"),
         apiFetch<{ invoices: Invoice[] }>("/v1/invoices"),
@@ -894,19 +895,48 @@ export default function App() {
             </nav>
           </div>
 
-          <div style={{ borderTop: "1px solid rgba(15,23,42,0.06)", paddingTop: 16, display: "grid", gap: 10 }}>
+          <div style={{ borderTop: "1px solid rgba(15,23,42,0.06)", paddingTop: 16, display: "grid", gap: 12 }}>
             {me && (
-              <div style={{ padding: "0 8px" }}>
-                <div style={{ fontSize: 13, fontWeight: 600 }}>{me.business_name}</div>
-                <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>{me.email}</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 4px" }}>
+                {me.avatar_url && !avatarErr ? (
+                  <img
+                    src={me.avatar_url}
+                    alt={me.business_name}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarErr(true)}
+                    style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", flexShrink: 0, border: "1px solid rgba(15,23,42,0.08)" }}
+                  />
+                ) : (
+                  <div style={{ width: 34, height: 34, borderRadius: "50%", background: "var(--primary-soft)", color: "var(--primary)", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
+                    {(me.business_name || me.email || "G").slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{me.business_name}</div>
+                  <div style={{ fontSize: 11.5, color: "var(--ink-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{me.email}</div>
+                </div>
               </div>
             )}
             <button
               onClick={() => { setToken(null); setAuthed(false); }}
-              className="btn btn-soft"
-              style={{ width: "100%", justifyContent: "center" }}
+              className="btn"
+              style={{
+                width: "100%",
+                justifyContent: "center",
+                gap: 7,
+                background: "#fef2f2",
+                color: "#b91c1c",
+                border: "1px solid rgba(220, 38, 38, 0.2)",
+                fontWeight: 600,
+                padding: "9px 12px"
+              }}
             >
-              Sign Out
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              <span>Sign Out</span>
             </button>
           </div>
         </aside>
