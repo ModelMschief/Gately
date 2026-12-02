@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { CHAIN_REGISTRY, getChainById, type Invoice } from "@gately/shared";
+import { CHAIN_REGISTRY, MAINTENANCE_MODE, getChainById, type Invoice } from "@gately/shared";
 import { ChainIcon } from "./ChainIcon";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
@@ -34,6 +34,38 @@ function getInvoiceIdFromURL(): string {
 }
 
 export default function App() {
+  if (MAINTENANCE_MODE.enabled) {
+    return (
+      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "radial-gradient(circle at top, #eff6ff 0%, #f8fafc 55%, #ffffff 100%)" }}>
+        <section style={{ maxWidth: 520, width: "100%", background: "#ffffff", borderRadius: 24, padding: "40px 32px", boxShadow: "0 24px 56px rgba(15, 23, 42, 0.09)", textAlign: "center" }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 10, marginBottom: 22 }}>
+            <img src="/gately-logo.png" alt="Gately" width={34} height={34} style={{ display: "block", objectFit: "contain" }} />
+            <span className="font-display" style={{ fontSize: "1.35rem", fontWeight: 800, letterSpacing: "-0.03em", color: "var(--ink)" }}>Gately</span>
+          </div>
+          <div>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 14px", borderRadius: 999, background: "var(--primary-soft)", color: "var(--primary)", fontSize: "0.8rem", fontWeight: 700, marginBottom: 18 }}>
+              <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--primary)" }} />
+              {MAINTENANCE_MODE.badge}
+            </span>
+          </div>
+          <h1 className="font-display" style={{ fontSize: "clamp(1.6rem, 3.2vw, 2.05rem)", lineHeight: 1.15, letterSpacing: "-0.03em", color: "var(--ink)", marginBottom: 14 }}>
+            {MAINTENANCE_MODE.title}
+          </h1>
+          <p style={{ color: "var(--ink-secondary)", fontSize: "0.96rem", lineHeight: 1.65, marginBottom: 24 }}>
+            {MAINTENANCE_MODE.description}
+          </p>
+          <div style={{ padding: "12px 16px", borderRadius: 12, background: "var(--bg-soft)", color: "var(--ink-muted)", fontSize: "0.86rem", fontWeight: 600 }}>
+            {MAINTENANCE_MODE.statusNote}
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  return <CheckoutApp />;
+}
+
+function CheckoutApp() {
   const urlId = getInvoiceIdFromURL();
   const [invoiceId, setInvoiceId] = useState<string>(() => urlId || getSavedInvoiceId());
   const [invoice, setInvoice] = useState<Invoice | null>(null);
