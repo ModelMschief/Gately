@@ -952,10 +952,13 @@ export default function App() {
                 Manage your multi-chain settlements, non-custodial wallets, and API integration.
               </p>
             </div>
-            <div style={{ display: "flex", gap: 10 }}>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <a href={`${WEB_URL}/docs`} target="_blank" rel="noreferrer" className="btn btn-soft" style={{ textDecoration: "none" }}>
                 API Docs
               </a>
+              <button className="btn btn-soft" onClick={() => { setTopupInvoice(null); setTopupModalOpen(true); }}>
+                + Top Up
+              </button>
               <button className="btn btn-primary" onClick={() => setShowPayoutModal(true)}>
                 + New Payout
               </button>
@@ -991,7 +994,93 @@ export default function App() {
               </div>
 
               <div className="dash-card">
-                <h3 style={{ marginBottom: 14, fontSize: 17 }}>Quick Create Invoice</h3>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
+                  <div>
+                    <h3 style={{ fontSize: 17, marginBottom: 2 }}>Top Up Autopay Balance</h3>
+                    <p style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
+                      Fund your Custodial payout balance (any amount ≥ $0.50, 0% platform fee + sweep gas only). For Non-Custodial, send directly to your Index 0 wallet in Networks &amp; Wallets.
+                    </p>
+                  </div>
+                </div>
+                <form
+                  onSubmit={async (e) => {
+                    await handleStartTopup(e);
+                    setTopupModalOpen(true);
+                  }}
+                  style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 14, alignItems: "end" }}
+                >
+                  <div>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Network</label>
+                    <select
+                      className="dash-input"
+                      value={topupChain}
+                      onChange={(e) => {
+                        const next = CHAIN_REGISTRY.find((c) => c.id === e.target.value)!;
+                        setTopupChain(next.id);
+                        setTopupAsset(next.assets[0].symbol);
+                      }}
+                    >
+                      {CHAIN_REGISTRY.filter((c) => c.pooledSupported).map((c) => (
+                        <option key={c.id} value={c.id}>{c.name} ({c.standard})</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Asset</label>
+                    <select className="dash-input" value={topupAsset} onChange={(e) => setTopupAsset(e.target.value)}>
+                      {(CHAIN_REGISTRY.find((c) => c.id === topupChain)?.assets || []).map((a) => (
+                        <option key={a.symbol} value={a.symbol}>{a.symbol}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Amount (USD, min $0.50)</label>
+                    <input className="dash-input" type="number" step="0.01" min="0.5" value={topupAmount} onChange={(e) => setTopupAmount(e.target.value)} required />
+                  </div>
+                  <button type="submit" className="btn btn-primary" style={{ height: 42 }} disabled={topupLoading}>
+                    {topupLoading ? "Generating..." : "Top Up Balance"}
+                  </button>
+                </form>
+              </div>
+
+              <div className="dash-card">
+                <h3 style={{ marginBottom: 14, fontSize: 17 }}>Double-Entry Ledger History</h3>
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                    <thead>
+                      <tr style={{ textAlign: "left", color: "var(--ink-muted)", borderBottom: "1px solid rgba(15,23,42,0.08)" }}>
+                        <th style={{ padding: "10px 6px" }}>Direction</th>
+                        <th>Chain / Asset</th>
+                        <th>Amount</th>
+                        <th>Balance After</th>
+                        <th>Description</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ledger.map((e) => (
+                        <tr key={e.id} style={{ borderBottom: "1px solid rgba(15,23,42,0.05)" }}>
+                          <td style={{ padding: "10px 6px" }}>
+                            <span style={{ padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: e.direction === "credit" ? "var(--emerald-soft)" : "#fef3c7", color: e.direction === "credit" ? "var(--emerald)" : "#b45309" }}>
+                              {e.direction}
+                            </span>
+                          </td>
+                          <td>{e.chain.toUpperCase()} / {e.asset}</td>
+                          <td className="font-mono">{e.amount}</td>
+                          <td className="font-mono">{e.balance_after}</td>
+                          <td style={{ color: "var(--ink-secondary)" }}>{e.description}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === "invoices" && (
+            <div key="invoices" className="fade-in" style={{ display: "grid", gap: 20 }}>
+              <div className="dash-card">
+                <h3 style={{ marginBottom: 14, fontSize: 17 }}>Create Test Invoice</h3>
                 <form onSubmit={handleCreateInvoice} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 14, alignItems: "end" }}>
                   <div>
                     <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Network</label>
@@ -1035,42 +1124,7 @@ export default function App() {
               </div>
 
               <div className="dash-card">
-                <h3 style={{ marginBottom: 14, fontSize: 17 }}>Double-Entry Ledger History</h3>
-                <div style={{ overflowX: "auto" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                    <thead>
-                      <tr style={{ textAlign: "left", color: "var(--ink-muted)", borderBottom: "1px solid rgba(15,23,42,0.08)" }}>
-                        <th style={{ padding: "10px 6px" }}>Direction</th>
-                        <th>Chain / Asset</th>
-                        <th>Amount</th>
-                        <th>Balance After</th>
-                        <th>Description</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {ledger.map((e) => (
-                        <tr key={e.id} style={{ borderBottom: "1px solid rgba(15,23,42,0.05)" }}>
-                          <td style={{ padding: "10px 6px" }}>
-                            <span style={{ padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: e.direction === "credit" ? "var(--emerald-soft)" : "#fef3c7", color: e.direction === "credit" ? "var(--emerald)" : "#b45309" }}>
-                              {e.direction}
-                            </span>
-                          </td>
-                          <td>{e.chain.toUpperCase()} / {e.asset}</td>
-                          <td className="font-mono">{e.amount}</td>
-                          <td className="font-mono">{e.balance_after}</td>
-                          <td style={{ color: "var(--ink-secondary)" }}>{e.description}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {tab === "invoices" && (
-            <div key="invoices" className="dash-card fade-in">
-              <h3 style={{ marginBottom: 14, fontSize: 17 }}>Invoice Explorer</h3>
+                <h3 style={{ marginBottom: 14, fontSize: 17 }}>Invoice Explorer</h3>
               <div style={{ overflowX: "auto" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                   <thead>
@@ -1109,6 +1163,7 @@ export default function App() {
                     ))}
                   </tbody>
                 </table>
+              </div>
               </div>
             </div>
           )}
