@@ -236,11 +236,19 @@ function DashboardApp() {
   const [invWebhookId, setInvWebhookId] = useState("");
   const [chainBalances, setChainBalances] = useState<NonCustodialWalletBalance[]>([]);
   const [topupModalOpen, setTopupModalOpen] = useState(false);
+  const [topupMode, setTopupMode] = useState<"custodial" | "non_custodial">("custodial");
   const [topupChain, setTopupChain] = useState(CHAIN_REGISTRY[0].id);
   const [topupAsset, setTopupAsset] = useState(CHAIN_REGISTRY[0].assets[0].symbol);
   const [topupAmount, setTopupAmount] = useState("10.00");
   const [topupInvoice, setTopupInvoice] = useState<Invoice | null>(null);
   const [topupLoading, setTopupLoading] = useState(false);
+  const [zeroBalancePromptOpen, setZeroBalancePromptOpen] = useState(false);
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [transferDirection, setTransferDirection] = useState<"custodial_to_non_custodial" | "non_custodial_to_custodial">("custodial_to_non_custodial");
+  const [transferChain, setTransferChain] = useState(CHAIN_REGISTRY[0].id);
+  const [transferAsset, setTransferAsset] = useState(CHAIN_REGISTRY[0].assets[0].symbol);
+  const [transferAmount, setTransferAmount] = useState("");
+  const [transferLoading, setTransferLoading] = useState(false);
 
   function copyText(id: string, text: string) {
     navigator.clipboard.writeText(text);
@@ -277,7 +285,9 @@ function DashboardApp() {
       setMe(meRes);
       setWhUrl(meRes.webhook_url || "");
       if (meRes.settlement_mode) setSettlementMode(meRes.settlement_mode);
-      setBalances(balRes.balances || []);
+      const loadedBalances = balRes.balances || [];
+      const loadedChainBalances = cbRes?.wallets || [];
+      setBalances(loadedBalances);
       setLedger(ledRes.entries || []);
       setInvoices(invRes.invoices || []);
       setPayouts(payRes.payouts || []);
@@ -285,7 +295,22 @@ function DashboardApp() {
       setMerchantChains(chainsList);
       setApiKeys(keyRes.api_keys || []);
       setWebhooks(whRes?.webhooks || []);
-      setChainBalances(cbRes?.wallets || []);
+      setChainBalances(loadedChainBalances);
+
+      const custodialSum = loadedBalances.reduce((acc, b) => acc + (parseFloat(b.balance) || 0), 0);
+      const nonCustodialSum = loadedChainBalances.reduce((acc, w) => {
+        const nativeVal = parseFloat(w.native_balance) || 0;
+        const tokenVal = Object.values(w.balances || {}).reduce((s, v) => s + (parseFloat(v) || 0), 0);
+        return acc + nativeVal + tokenVal;
+      }, 0);
+      if (custodialSum <= 0 && nonCustodialSum <= 0) {
+        try {
+          if (sessionStorage.getItem("gately_zero_bal_prompted") !== "1") {
+            sessionStorage.setItem("gately_zero_bal_prompted", "1");
+            setZeroBalancePromptOpen(true);
+          }
+        } catch {}
+      }
       const hasDedicated = chainsList.some((c) => c.tier === "dedicated");
       if (ncStatus) {
         setNonCustodialUnlocked(ncStatus.unlocked || hasDedicated);
@@ -558,6 +583,42 @@ function DashboardApp() {
       handleAuthError(err, "Failed to create autopay top-up");
     } finally {
       setTopupLoading(false);
+    }
+  }
+
+  async function handleTransfer(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setNotice("");
+    setTransferLoading(true);
+    try {
+      const res = await apiFetch<{
+        status: string;
+        direction: string;
+        tx_hash?: string;
+        payout?: Payout;
+      }>("/v1/merchant/transfer", {
+        method: "POST",
+        headers: { "Idempotency-Key": `xfer-${crypto.randomUUID()}` },
+        body: JSON.stringify({
+          direction: transferDirection,
+          chain: transferChain,
+          asset: transferAsset,
+          amount: transferAmount
+        })
+      });
+      const txHash = res.tx_hash || res.payout?.tx_hash;
+      const dirLabel = transferDirection === "custodial_to_non_custodial"
+        ? "Custodial → Non-Custodial"
+        : "Non-Custodial → Custodial";
+      setNotice(`${dirLabel} transfer broadcasted (${transferAmount} ${transferAsset}, 0% fee)${txHash ? ` • Tx: ${txHash.slice(0, 14)}...` : ""}`);
+      setTransferModalOpen(false);
+      setTransferAmount("");
+      await loadAll();
+    } catch (err: unknown) {
+      handleAuthError(err, "Transfer failed");
+    } finally {
+      setTransferLoading(false);
     }
   }
 
@@ -992,8 +1053,11 @@ function DashboardApp() {
               <a href={`${WEB_URL}/docs`} target="_blank" rel="noreferrer" className="btn btn-soft" style={{ textDecoration: "none" }}>
                 API Docs
               </a>
-              <button className="btn btn-soft" onClick={() => { setTopupInvoice(null); setTopupModalOpen(true); }}>
+              <button className="btn btn-soft" onClick={() => { setTopupInvoice(null); setTopupMode("custodial"); setTopupModalOpen(true); }}>
                 + Top Up
+              </button>
+              <button className="btn btn-soft" onClick={() => setTransferModalOpen(true)}>
+                ⇄ Transfer
               </button>
               <button className="btn btn-primary" onClick={() => setShowPayoutModal(true)}>
                 + New Payout
@@ -1578,73 +1642,290 @@ function DashboardApp() {
         </main>
       </div>
 
+      {zeroBalancePromptOpen && (
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setZeroBalancePromptOpen(false); }}
+          style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.48)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 20, zIndex: 70 }}
+        >
+          <div className="dash-card fade-in" style={{ width: "100%", maxWidth: 480, display: "grid", gap: 16, boxShadow: "var(--shadow-lg)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ display: "inline-block", padding: "4px 10px", borderRadius: 999, background: "var(--primary-soft)", color: "var(--primary)", fontSize: 11, fontWeight: 700 }}>
+                Welcome to Gately
+              </span>
+              <button type="button" className="btn btn-soft" style={{ padding: "6px 12px", fontSize: 12 }} onClick={() => setZeroBalancePromptOpen(false)}>Skip</button>
+            </div>
+            <div>
+              <h3 style={{ fontSize: 20, marginBottom: 6 }}>Fund your account to get started</h3>
+              <p style={{ fontSize: 13, color: "var(--ink-secondary)", lineHeight: 1.55 }}>
+                Your Custodial Platform Balance and Non-Custodial Index 0 wallets currently have no crypto. Choose how you want to top up:
+              </p>
+            </div>
+            <div style={{ display: "grid", gap: 10 }}>
+              <button
+                type="button"
+                className="dash-card"
+                style={{ textAlign: "left", cursor: "pointer", border: "1px solid rgba(37,99,235,0.22)", background: "var(--primary-soft)" }}
+                onClick={() => {
+                  setZeroBalancePromptOpen(false);
+                  setTopupInvoice(null);
+                  setTopupMode("custodial");
+                  setTopupModalOpen(true);
+                }}
+              >
+                <div style={{ fontWeight: 700, fontSize: 14, color: "var(--primary)", marginBottom: 4 }}>1. Top Up Custodial Platform Balance →</div>
+                <div style={{ fontSize: 12.5, color: "var(--ink-secondary)" }}>
+                  Deposit any amount ≥ $0.50 (0% top-up fee). Great for instant API autopay &amp; pooled settlements without managing gas.
+                </div>
+              </button>
+              <button
+                type="button"
+                className="dash-card"
+                style={{ textAlign: "left", cursor: "pointer", border: "1px solid rgba(15,23,42,0.1)" }}
+                onClick={() => {
+                  setZeroBalancePromptOpen(false);
+                  setTopupInvoice(null);
+                  setTopupMode("non_custodial");
+                  setTopupModalOpen(true);
+                }}
+              >
+                <div style={{ fontWeight: 700, fontSize: 14, color: "var(--ink)", marginBottom: 4 }}>2. Top Up Non-Custodial Wallet (Index 0) →</div>
+                <div style={{ fontSize: 12.5, color: "var(--ink-secondary)" }}>
+                  Pick an activated chain and send crypto or native gas directly to your isolated Index 0 address (0% ongoing fee).
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {topupModalOpen && (
         <div
           onClick={(e) => { if (e.target === e.currentTarget) setTopupModalOpen(false); }}
           style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 20, zIndex: 65 }}
         >
-          <div className="dash-card fade-in" style={{ width: "100%", maxWidth: 460, display: "grid", gap: 14, boxShadow: "var(--shadow-lg)" }}>
+          <div className="dash-card fade-in" style={{ width: "100%", maxWidth: 490, display: "grid", gap: 14, boxShadow: "var(--shadow-lg)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h3 style={{ fontSize: 19 }}>Top Up Autopay Balance</h3>
+              <h3 style={{ fontSize: 19 }}>Top Up Account</h3>
               <button type="button" className="btn btn-soft" onClick={() => setTopupModalOpen(false)}>Close</button>
             </div>
-            <p style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
-              Custodial top-ups accept any amount ≥ $0.50 with 0% platform fee (only sweep gas is deducted). For Non-Custodial, send tokens directly to your Index 0 wallet under Networks &amp; Wallets.
-            </p>
-            {!topupInvoice ? (
-              <form onSubmit={handleStartTopup} style={{ display: "grid", gap: 12 }}>
-                <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Network</label>
-                  <select
-                    className="dash-input"
-                    value={topupChain}
-                    onChange={(e) => {
-                      const next = CHAIN_REGISTRY.find((c) => c.id === e.target.value)!;
-                      setTopupChain(next.id);
-                      setTopupAsset(next.assets[0].symbol);
-                    }}
-                  >
-                    {CHAIN_REGISTRY.filter((c) => c.pooledSupported).map((c) => (
-                      <option key={c.id} value={c.id}>{c.name} ({c.standard})</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Asset</label>
-                  <select className="dash-input" value={topupAsset} onChange={(e) => setTopupAsset(e.target.value)}>
-                    {(CHAIN_REGISTRY.find((c) => c.id === topupChain)?.assets || []).map((a) => (
-                      <option key={a.symbol} value={a.symbol}>{a.symbol}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Estimated Amount (USD, min $0.50)</label>
-                  <input className="dash-input" type="number" step="0.01" min="0.5" value={topupAmount} onChange={(e) => setTopupAmount(e.target.value)} required />
-                </div>
-                <button type="submit" className="btn btn-primary" disabled={topupLoading}>
-                  {topupLoading ? "Generating Address..." : "Generate Top-Up Address"}
-                </button>
-              </form>
-            ) : (
-              <div style={{ display: "grid", gap: 10, padding: 14, borderRadius: 12, background: "var(--bg-soft)" }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--primary)" }}>
-                  {topupInvoice.chain.toUpperCase()} • {topupInvoice.asset} (Status: {topupInvoice.status})
-                </div>
-                <div>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: "var(--ink-muted)", marginBottom: 4 }}>DEPOSIT ADDRESS (ANY AMOUNT ≥ $0.50 ACCEPTED)</div>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                    <code style={{ fontSize: 12, wordBreak: "break-all" }}>{topupInvoice.deposit_address}</code>
-                    <button type="button" className="btn btn-soft" onClick={() => copyText("topup-addr", topupInvoice.deposit_address)}>
-                      {copiedId === "topup-addr" ? "Copied" : "Copy"}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, background: "var(--bg-soft)", padding: 4, borderRadius: 12 }}>
+              <button
+                type="button"
+                className={topupMode === "custodial" ? "btn btn-primary" : "btn btn-soft"}
+                style={{ padding: "8px 10px", fontSize: 12.5 }}
+                onClick={() => { setTopupMode("custodial"); setTopupInvoice(null); }}
+              >
+                Custodial Balance
+              </button>
+              <button
+                type="button"
+                className={topupMode === "non_custodial" ? "btn btn-primary" : "btn btn-soft"}
+                style={{ padding: "8px 10px", fontSize: 12.5 }}
+                onClick={() => { setTopupMode("non_custodial"); setTopupInvoice(null); }}
+              >
+                Non-Custodial (Index 0)
+              </button>
+            </div>
+
+            {topupMode === "custodial" ? (
+              <>
+                <p style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
+                  Custodial top-ups accept any amount ≥ $0.50 with <strong>0% platform fee</strong> (only sweep gas applies) and credit your Platform Balance automatically.
+                </p>
+                {!topupInvoice ? (
+                  <form onSubmit={handleStartTopup} style={{ display: "grid", gap: 12 }}>
+                    <div>
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Network</label>
+                      <select
+                        className="dash-input"
+                        value={topupChain}
+                        onChange={(e) => {
+                          const next = CHAIN_REGISTRY.find((c) => c.id === e.target.value)!;
+                          setTopupChain(next.id);
+                          setTopupAsset(next.assets[0].symbol);
+                        }}
+                      >
+                        {CHAIN_REGISTRY.filter((c) => c.pooledSupported).map((c) => (
+                          <option key={c.id} value={c.id}>{c.name} ({c.standard})</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Asset</label>
+                      <select className="dash-input" value={topupAsset} onChange={(e) => setTopupAsset(e.target.value)}>
+                        {(CHAIN_REGISTRY.find((c) => c.id === topupChain)?.assets || []).map((a) => (
+                          <option key={a.symbol} value={a.symbol}>{a.symbol}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Estimated Amount (USD, min $0.50)</label>
+                      <input className="dash-input" type="number" step="0.01" min="0.5" value={topupAmount} onChange={(e) => setTopupAmount(e.target.value)} required />
+                    </div>
+                    <button type="submit" className="btn btn-primary" disabled={topupLoading}>
+                      {topupLoading ? "Generating Address..." : "Generate Custodial Top-Up Address"}
                     </button>
+                  </form>
+                ) : (
+                  <div style={{ display: "grid", gap: 10, padding: 14, borderRadius: 12, background: "var(--bg-soft)" }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "var(--primary)" }}>
+                      {topupInvoice.chain.toUpperCase()} • {topupInvoice.asset} (Status: {topupInvoice.status})
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: "var(--ink-muted)", marginBottom: 4 }}>DEPOSIT ADDRESS (ANY AMOUNT ≥ $0.50 ACCEPTED)</div>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                        <code style={{ fontSize: 12, wordBreak: "break-all" }}>{topupInvoice.deposit_address}</code>
+                        <button type="button" className="btn btn-soft" onClick={() => copyText("topup-addr", topupInvoice.deposit_address)}>
+                          {copiedId === "topup-addr" ? "Copied" : "Copy"}
+                        </button>
+                      </div>
+                    </div>
+                    <a href={`${CHECKOUT_URL}/?id=${topupInvoice.id}`} target="_blank" rel="noreferrer" className="btn btn-soft" style={{ textDecoration: "none", justifySelf: "start" }}>
+                      Open Hosted QR Checkout ↗
+                    </a>
                   </div>
-                </div>
-                <a href={`${CHECKOUT_URL}/?id=${topupInvoice.id}`} target="_blank" rel="noreferrer" className="btn btn-soft" style={{ textDecoration: "none", justifySelf: "start" }}>
-                  Open Hosted QR Checkout ↗
-                </a>
-              </div>
+                )}
+              </>
+            ) : (
+              (() => {
+                const dedicatedChains = merchantChains.filter((c) => c.tier === "dedicated" && c.dedicated_address);
+                const selectedDedicated = dedicatedChains.find((c) => c.spec.id === topupChain) || dedicatedChains[0];
+                const selectedBal = selectedDedicated ? chainBalances.find((w) => w.chain === selectedDedicated.spec.id) : undefined;
+                if (dedicatedChains.length === 0) {
+                  return (
+                    <div style={{ display: "grid", gap: 12, padding: 16, borderRadius: 12, background: "var(--bg-soft)" }}>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>No Non-Custodial Wallets Activated Yet</div>
+                      <p style={{ fontSize: 12.5, color: "var(--ink-secondary)", lineHeight: 1.5 }}>
+                        Unlock the $1 one-time Non-Custodial tier to generate your isolated Index 0 wallets across all chains with 0% ongoing platform fee.
+                      </p>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => { setTopupModalOpen(false); setTab("chains"); }}
+                      >
+                        Go to Networks &amp; Wallets →
+                      </button>
+                    </div>
+                  );
+                }
+                return (
+                  <div style={{ display: "grid", gap: 12 }}>
+                    <p style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
+                      Choose a chain and send tokens or native gas directly to your dedicated <strong>Index 0</strong> wallet. Balance updates directly from the blockchain (0% fee).
+                    </p>
+                    <div>
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Select Activated Chain</label>
+                      <select
+                        className="dash-input"
+                        value={selectedDedicated?.spec.id || ""}
+                        onChange={(e) => setTopupChain(e.target.value)}
+                      >
+                        {dedicatedChains.map((c) => (
+                          <option key={c.spec.id} value={c.spec.id}>{c.spec.name} ({c.spec.standard})</option>
+                        ))}
+                      </select>
+                    </div>
+                    {selectedDedicated?.dedicated_address && (
+                      <div style={{ display: "grid", gap: 10, padding: 14, borderRadius: 12, background: "var(--bg-soft)" }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ink-muted)" }}>
+                          YOUR {selectedDedicated.spec.name.toUpperCase()} INDEX 0 DEPOSIT ADDRESS
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                          <code style={{ fontSize: 12, wordBreak: "break-all" }}>{selectedDedicated.dedicated_address}</code>
+                          <button type="button" className="btn btn-soft" onClick={() => copyText("nc-topup-addr", selectedDedicated.dedicated_address!)}>
+                            {copiedId === "nc-topup-addr" ? "Copied" : "Copy"}
+                          </button>
+                        </div>
+                        {selectedBal && (
+                          <div style={{ fontSize: 12, color: "var(--ink-secondary)", borderTop: "1px solid rgba(15,23,42,0.06)", paddingTop: 8 }}>
+                            <div>Native Gas: <strong>{selectedBal.native_balance} {selectedBal.native_symbol}</strong> {selectedBal.low_gas ? "(Low Gas — top up for token payouts)" : ""}</div>
+                            {Object.entries(selectedBal.balances || {}).map(([sym, amt]) => (
+                              <div key={sym}>{sym}: <strong>{amt}</strong></div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
             )}
           </div>
+        </div>
+      )}
+
+      {transferModalOpen && (
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setTransferModalOpen(false); }}
+          style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 20, zIndex: 65 }}
+        >
+          <form onSubmit={handleTransfer} className="dash-card fade-in" style={{ width: "100%", maxWidth: 490, display: "grid", gap: 14, boxShadow: "var(--shadow-lg)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={{ fontSize: 19 }}>Transfer Between Custodial &amp; Non-Custodial</h3>
+              <button type="button" className="btn btn-soft" onClick={() => setTransferModalOpen(false)}>Close</button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, background: "var(--bg-soft)", padding: 4, borderRadius: 12 }}>
+              <button
+                type="button"
+                className={transferDirection === "custodial_to_non_custodial" ? "btn btn-primary" : "btn btn-soft"}
+                style={{ padding: "8px 10px", fontSize: 12 }}
+                onClick={() => setTransferDirection("custodial_to_non_custodial")}
+              >
+                Custodial → Non-Custodial
+              </button>
+              <button
+                type="button"
+                className={transferDirection === "non_custodial_to_custodial" ? "btn btn-primary" : "btn btn-soft"}
+                style={{ padding: "8px 10px", fontSize: 12 }}
+                onClick={() => setTransferDirection("non_custodial_to_custodial")}
+              >
+                Non-Custodial → Custodial
+              </button>
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Network (Same-Chain Transfer)</label>
+              <select
+                className="dash-input"
+                value={transferChain}
+                onChange={(e) => {
+                  const next = CHAIN_REGISTRY.find((c) => c.id === e.target.value)!;
+                  setTransferChain(next.id);
+                  setTransferAsset(next.assets[0].symbol);
+                }}
+              >
+                {CHAIN_REGISTRY.filter((c) => c.pooledSupported).map((c) => (
+                  <option key={c.id} value={c.id}>{c.name} ({c.standard})</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Asset (Same-Asset, No Swap)</label>
+              <select className="dash-input" value={transferAsset} onChange={(e) => setTransferAsset(e.target.value)}>
+                {(CHAIN_REGISTRY.find((c) => c.id === transferChain)?.assets || []).map((a) => (
+                  <option key={a.symbol} value={a.symbol}>{a.symbol}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Amount ({transferAsset})</label>
+              <input className="dash-input" type="number" step="0.0001" min="0.0001" placeholder="10.00" value={transferAmount} onChange={(e) => setTransferAmount(e.target.value)} required />
+            </div>
+            <div style={{ padding: 12, borderRadius: 12, background: "var(--primary-soft)", color: "var(--ink-secondary)", fontSize: 12, lineHeight: 1.55 }}>
+              <div style={{ fontWeight: 700, color: "var(--primary)", marginBottom: 4 }}>Fee &amp; Gas Guidance (0% Platform Fee)</div>
+              {transferDirection === "custodial_to_non_custodial" ? (
+                <span>
+                  Moves <strong>{transferAsset}</strong> from your Custodial Balance to your Non-Custodial Index 0 wallet on <strong>{transferChain.toUpperCase()}</strong>. Platform fee is <strong>0%</strong>; only network gas applies.
+                </span>
+              ) : (
+                <span>
+                  Sends <strong>{transferAsset}</strong> from your Non-Custodial Index 0 wallet to your Custodial Platform Balance on <strong>{transferChain.toUpperCase()}</strong>. Platform fee is <strong>0%</strong>; requires native gas in your Index 0 wallet to broadcast.
+                </span>
+              )}
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={transferLoading}>
+              {transferLoading ? "Broadcasting Transfer..." : "Confirm & Transfer"}
+            </button>
+          </form>
         </div>
       )}
 
