@@ -32,6 +32,15 @@ interface WebhookEndpoint {
   created_at: string;
 }
 
+interface NonCustodialWalletBalance {
+  chain: string;
+  address: string;
+  native_symbol: string;
+  native_balance: string;
+  low_gas: boolean;
+  balances: Record<string, string>;
+}
+
 const DEMO_ME = {
   email: "founder@gately.top",
   business_name: "Acme Crypto Store (Demo)",
@@ -191,6 +200,13 @@ export default function App() {
   const [newWhName, setNewWhName] = useState("");
   const [newWhUrl, setNewWhUrl] = useState("");
   const [invWebhookId, setInvWebhookId] = useState("");
+  const [chainBalances, setChainBalances] = useState<NonCustodialWalletBalance[]>([]);
+  const [topupModalOpen, setTopupModalOpen] = useState(false);
+  const [topupChain, setTopupChain] = useState(CHAIN_REGISTRY[0].id);
+  const [topupAsset, setTopupAsset] = useState(CHAIN_REGISTRY[0].assets[0].symbol);
+  const [topupAmount, setTopupAmount] = useState("10.00");
+  const [topupInvoice, setTopupInvoice] = useState<Invoice | null>(null);
+  const [topupLoading, setTopupLoading] = useState(false);
 
   function copyText(id: string, text: string) {
     navigator.clipboard.writeText(text);
@@ -210,7 +226,7 @@ export default function App() {
 
   async function loadAll() {
     try {
-      const [meRes, balRes, ledRes, invRes, payRes, chRes, keyRes, ncStatus, whRes] = await Promise.all([
+      const [meRes, balRes, ledRes, invRes, payRes, chRes, keyRes, ncStatus, whRes, cbRes] = await Promise.all([
         apiFetch<{ email: string; business_name: string; webhook_url: string; webhook_secret: string; settlement_mode?: SettlementMode }>("/v1/merchant/me"),
         apiFetch<{ balances: MerchantBalance[] }>("/v1/merchant/balances"),
         apiFetch<{ entries: LedgerEntry[] }>("/v1/merchant/ledger"),
@@ -221,7 +237,8 @@ export default function App() {
         apiFetch<{ unlocked: boolean; setup_fee_usd: number; active_invoice?: Invoice | null; latest_invoice?: Invoice | null }>(
           "/v1/merchant/non-custodial/status"
         ).catch(() => null),
-        apiFetch<{ webhooks: WebhookEndpoint[] }>("/v1/merchant/webhooks").catch(() => ({ webhooks: [] }))
+        apiFetch<{ webhooks: WebhookEndpoint[] }>("/v1/merchant/webhooks").catch(() => ({ webhooks: [] })),
+        apiFetch<{ wallets: NonCustodialWalletBalance[] }>("/v1/merchant/chains/balances").catch(() => ({ wallets: [] }))
       ]);
       setMe(meRes);
       setWhUrl(meRes.webhook_url || "");
@@ -234,6 +251,7 @@ export default function App() {
       setMerchantChains(chainsList);
       setApiKeys(keyRes.api_keys || []);
       setWebhooks(whRes?.webhooks || []);
+      setChainBalances(cbRes?.wallets || []);
       const hasDedicated = chainsList.some((c) => c.tier === "dedicated");
       if (ncStatus) {
         setNonCustodialUnlocked(ncStatus.unlocked || hasDedicated);
@@ -489,6 +507,23 @@ export default function App() {
       setActivationError(e instanceof Error ? e.message : "Could not cancel invoice");
     } finally {
       setActivationLoading(false);
+    }
+  }
+
+  async function handleStartTopup(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setTopupLoading(true);
+    try {
+      const res = await apiFetch<{ invoice: Invoice }>("/v1/merchant/topup", {
+        method: "POST",
+        body: JSON.stringify({ chain: topupChain, asset: topupAsset, fiat_amount: Math.max(0.5, Number(topupAmount) || 0.5) })
+      });
+      setTopupInvoice(res.invoice);
+    } catch (err: unknown) {
+      handleAuthError(err, "Failed to create autopay top-up");
+    } finally {
+      setTopupLoading(false);
     }
   }
 
@@ -1069,11 +1104,36 @@ export default function App() {
                     </div>
 
                     {isDedicated && row?.dedicated_address ? (
-                      <div style={{ background: "var(--bg-soft)", padding: 10, borderRadius: 10, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                        <code style={{ fontSize: 11, wordBreak: "break-all", color: "var(--ink-secondary)" }}>{row.dedicated_address}</code>
-                        <button className="btn btn-soft" style={{ padding: "4px 10px", fontSize: 11, flexShrink: 0 }} onClick={() => copyText(c.id, row.dedicated_address!)}>
-                          {copiedId === c.id ? "Copied" : "Copy"}
-                        </button>
+                      <div style={{ display: "grid", gap: 10 }}>
+                        <div style={{ background: "var(--bg-soft)", padding: 10, borderRadius: 10, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                          <div>
+                            <div style={{ fontSize: 10, fontWeight: 700, color: "var(--ink-muted)", marginBottom: 2 }}>INDEX 0 WALLET (GAS &amp; TOP-UP)</div>
+                            <code style={{ fontSize: 11, wordBreak: "break-all", color: "var(--ink-secondary)" }}>{row.dedicated_address}</code>
+                          </div>
+                          <button className="btn btn-soft" style={{ padding: "4px 10px", fontSize: 11, flexShrink: 0 }} onClick={() => copyText(c.id, row.dedicated_address!)}>
+                            {copiedId === c.id ? "Copied" : "Copy"}
+                          </button>
+                        </div>
+                        {(() => {
+                          const cb = chainBalances.find((b) => b.chain === c.id);
+                          if (!cb) return null;
+                          return (
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6, fontSize: 11.5 }}>
+                              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", color: "var(--ink-secondary)" }}>
+                                {Object.entries(cb.balances).map(([sym, val]) => (
+                                  <span key={sym} className="font-mono" style={{ background: "#f8fafc", padding: "2px 7px", borderRadius: 6, border: "1px solid rgba(15,23,42,0.06)" }}>
+                                    {val} {sym}
+                                  </span>
+                                ))}
+                              </div>
+                              {cb.low_gas && (
+                                <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "#fef2f2", color: "#b91c1c" }}>
+                                  Low {cb.native_symbol} Gas
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     ) : (
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, paddingTop: 4 }}>
@@ -1093,9 +1153,14 @@ export default function App() {
 
           {tab === "payouts" && (
             <div key="payouts" className="dash-card fade-in">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 10 }}>
                 <h3 style={{ fontSize: 17 }}>Payout History</h3>
-                <button className="btn btn-primary" onClick={() => setShowPayoutModal(true)}>Withdraw Funds</button>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button className="btn btn-soft" onClick={() => { setTopupInvoice(null); setTopupModalOpen(true); }}>
+                    Top Up Autopay Balance
+                  </button>
+                  <button className="btn btn-primary" onClick={() => setShowPayoutModal(true)}>Withdraw Funds</button>
+                </div>
               </div>
               <div style={{ overflowX: "auto" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
@@ -1121,9 +1186,24 @@ export default function App() {
                         <td className="font-mono">{p.amount}</td>
                         <td className="font-mono" style={{ fontSize: 12 }}>{p.to_address}</td>
                         <td>
-                          <span style={{ padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "var(--emerald-soft)", color: "var(--emerald)" }}>
+                          <span style={{
+                            padding: "2px 8px",
+                            borderRadius: 999,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            background: p.status === "failed" ? "#fef2f2" : p.status === "confirmed" ? "var(--emerald-soft)" : "var(--primary-soft)",
+                            color: p.status === "failed" ? "#b91c1c" : p.status === "confirmed" ? "var(--emerald)" : "var(--primary)"
+                          }}>
                             {p.status}
                           </span>
+                          {p.tx_hash && (
+                            <div className="font-mono" style={{ fontSize: 10.5, color: "var(--ink-muted)", marginTop: 2 }}>
+                              {p.tx_hash.slice(0, 14)}…
+                            </div>
+                          )}
+                          {p.error_message && (
+                            <div style={{ fontSize: 11, color: "#b91c1c", marginTop: 2 }}>{p.error_message}</div>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -1376,6 +1456,76 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {topupModalOpen && (
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setTopupModalOpen(false); }}
+          style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 20, zIndex: 65 }}
+        >
+          <div className="dash-card fade-in" style={{ width: "100%", maxWidth: 460, display: "grid", gap: 14, boxShadow: "var(--shadow-lg)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={{ fontSize: 19 }}>Top Up Autopay Balance</h3>
+              <button type="button" className="btn btn-soft" onClick={() => setTopupModalOpen(false)}>Close</button>
+            </div>
+            <p style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
+              Custodial top-ups accept any amount ≥ $0.50 with 0% platform fee (only sweep gas is deducted). For Non-Custodial, send tokens directly to your Index 0 wallet under Networks &amp; Wallets.
+            </p>
+            {!topupInvoice ? (
+              <form onSubmit={handleStartTopup} style={{ display: "grid", gap: 12 }}>
+                <div>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Network</label>
+                  <select
+                    className="dash-input"
+                    value={topupChain}
+                    onChange={(e) => {
+                      const next = CHAIN_REGISTRY.find((c) => c.id === e.target.value)!;
+                      setTopupChain(next.id);
+                      setTopupAsset(next.assets[0].symbol);
+                    }}
+                  >
+                    {CHAIN_REGISTRY.filter((c) => c.pooledSupported).map((c) => (
+                      <option key={c.id} value={c.id}>{c.name} ({c.standard})</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Asset</label>
+                  <select className="dash-input" value={topupAsset} onChange={(e) => setTopupAsset(e.target.value)}>
+                    {(CHAIN_REGISTRY.find((c) => c.id === topupChain)?.assets || []).map((a) => (
+                      <option key={a.symbol} value={a.symbol}>{a.symbol}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>Estimated Amount (USD, min $0.50)</label>
+                  <input className="dash-input" type="number" step="0.01" min="0.5" value={topupAmount} onChange={(e) => setTopupAmount(e.target.value)} required />
+                </div>
+                <button type="submit" className="btn btn-primary" disabled={topupLoading}>
+                  {topupLoading ? "Generating Address..." : "Generate Top-Up Address"}
+                </button>
+              </form>
+            ) : (
+              <div style={{ display: "grid", gap: 10, padding: 14, borderRadius: 12, background: "var(--bg-soft)" }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--primary)" }}>
+                  {topupInvoice.chain.toUpperCase()} • {topupInvoice.asset} (Status: {topupInvoice.status})
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: "var(--ink-muted)", marginBottom: 4 }}>DEPOSIT ADDRESS (ANY AMOUNT ≥ $0.50 ACCEPTED)</div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <code style={{ fontSize: 12, wordBreak: "break-all" }}>{topupInvoice.deposit_address}</code>
+                    <button type="button" className="btn btn-soft" onClick={() => copyText("topup-addr", topupInvoice.deposit_address)}>
+                      {copiedId === "topup-addr" ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                </div>
+                <a href={`${CHECKOUT_URL}/?id=${topupInvoice.id}`} target="_blank" rel="noreferrer" className="btn btn-soft" style={{ textDecoration: "none", justifySelf: "start" }}>
+                  Open Hosted QR Checkout ↗
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {showPayoutModal && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", backdropFilter: "blur(4px)", display: "grid", placeItems: "center", padding: 20, zIndex: 60 }}>
