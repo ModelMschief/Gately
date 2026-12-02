@@ -38,6 +38,7 @@ curl -X POST https://api.gately.top/v1/invoices \\
     "chain": "bsc",
     "asset": "USDT",
     "fiat_amount": 12.50,
+    "webhook_id": "wh_01J9XYZ...",
     "redirect_url": "https://yourstore.com/thanks"
   }'
 
@@ -48,10 +49,13 @@ curl -X POST https://api.gately.top/v1/invoices \\
   -d '{
     "external_id": "order_1043",
     "fiat_amount": 12.50,
+    "webhook_id": "wh_01J9XYZ...",
     "redirect_url": "https://yourstore.com/thanks"
   }'`;
 
-const createNode = `const res = await fetch("https://api.gately.top/v1/invoices", {
+const createNode = `// Fixed Hosted Checkout or Direct Wallet (pass chain + asset)
+// Omit chain & asset for Flexible Hosted Checkout (customer picks at checkout)
+const res = await fetch("https://api.gately.top/v1/invoices", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
@@ -59,9 +63,10 @@ const createNode = `const res = await fetch("https://api.gately.top/v1/invoices"
   },
   body: JSON.stringify({
     external_id: "order_1042",
-    chain: "bsc",
-    asset: "USDT",
+    chain: "bsc", // omit for Flexible Hosted Checkout
+    asset: "USDT", // omit for Flexible Hosted Checkout
     fiat_amount: 12.5,
+    webhook_id: "wh_01J9XYZ...",
     redirect_url: "https://yourstore.com/thanks"
   })
 });
@@ -71,6 +76,7 @@ const invoice = await res.json();
 
 const createPython = `import os, requests
 
+# Fixed Hosted Checkout / Direct Wallet (omit chain & asset for Flexible Hosted Checkout)
 res = requests.post(
     "https://api.gately.top/v1/invoices",
     headers={"X-API-Key": os.environ["GATELY_API_KEY"]},
@@ -79,26 +85,87 @@ res = requests.post(
         "chain": "bsc",
         "asset": "USDT",
         "fiat_amount": 12.50,
+        "webhook_id": "wh_01J9XYZ...",
         "redirect_url": "https://yourstore.com/thanks",
     },
 )
 invoice = res.json()`;
 
-const createGo = `payload := strings.NewReader(\`{"external_id":"order_1042","chain":"bsc","asset":"USDT","fiat_amount":12.50}\`)
+const createGo = `// Omit "chain" and "asset" for Flexible Hosted Checkout
+payload := strings.NewReader(\`{"external_id":"order_1042","chain":"bsc","asset":"USDT","fiat_amount":12.50,"webhook_id":"wh_01J9XYZ..."}\`)
 req, _ := http.NewRequest("POST", "https://api.gately.top/v1/invoices", payload)
 req.Header.Set("Content-Type", "application/json")
 req.Header.Set("X-API-Key", os.Getenv("GATELY_API_KEY"))
 resp, err := http.DefaultClient.Do(req)`;
 
-const createJava = `String json = """
-    {"external_id":"order_1042","chain":"bsc","asset":"USDT","fiat_amount":12.50}""";
+const createJava = `// Omit "chain" and "asset" for Flexible Hosted Checkout
+String json = """
+    {"external_id":"order_1042","chain":"bsc","asset":"USDT","fiat_amount":12.50,"webhook_id":"wh_01J9XYZ..."}""";
 HttpRequest req = HttpRequest.newBuilder()
     .uri(URI.create("https://api.gately.top/v1/invoices"))
     .header("Content-Type", "application/json")
     .header("X-API-Key", System.getenv("GATELY_API_KEY"))
     .POST(HttpRequest.BodyPublishers.ofString(json)).build();`;
 
-const webhookCurl = `# Incoming HTTP Headers from Gately:
+const balanceCurl = `# 1. Custodial internal ledger balances
+curl https://api.gately.top/v1/merchant/balances \\
+  -H "X-API-Key: gtl_live_your_api_key"
+
+# 2. Non-Custodial live index-0 on-chain balances & gas status
+curl https://api.gately.top/v1/merchant/chains/balances \\
+  -H "X-API-Key: gtl_live_your_api_key"
+
+# 3. Custodial Autopay Top-Up (>= $0.50, 0% platform fee)
+curl -X POST https://api.gately.top/v1/merchant/topup \\
+  -H "Content-Type: application/json" \\
+  -H "X-API-Key: gtl_live_your_api_key" \\
+  -d '{"chain":"bsc","asset":"USDT","fiat_amount":10.00}'`;
+
+const balanceNode = `// Live Non-Custodial index-0 balances
+const chainsRes = await fetch("https://api.gately.top/v1/merchant/chains/balances", {
+  headers: { "X-API-Key": process.env.GATELY_API_KEY }
+});
+const { wallets } = await chainsRes.json();
+
+// Custodial Autopay Top-Up (>= $0.50, 0% fee)
+const topupRes = await fetch("https://api.gately.top/v1/merchant/topup", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "X-API-Key": process.env.GATELY_API_KEY },
+  body: JSON.stringify({ chain: "bsc", asset: "USDT", fiat_amount: 10.0 })
+});`;
+
+const balancePython = `import os, requests
+
+headers = {"X-API-Key": os.environ["GATELY_API_KEY"]}
+wallets = requests.get("https://api.gately.top/v1/merchant/chains/balances", headers=headers).json()
+
+topup = requests.post(
+    "https://api.gately.top/v1/merchant/topup",
+    headers=headers,
+    json={"chain": "bsc", "asset": "USDT", "fiat_amount": 10.00},
+).json()`;
+
+const balanceGo = `body := strings.NewReader(\`{"chain":"bsc","asset":"USDT","fiat_amount":10.00}\`)
+req, _ := http.NewRequest("POST", "https://api.gately.top/v1/merchant/topup", body)
+req.Header.Set("Content-Type", "application/json")
+req.Header.Set("X-API-Key", os.Getenv("GATELY_API_KEY"))
+resp, err := http.DefaultClient.Do(req)`;
+
+const balanceJava = `String json = """
+    {"chain":"bsc","asset":"USDT","fiat_amount":10.00}""";
+HttpRequest req = HttpRequest.newBuilder()
+    .uri(URI.create("https://api.gately.top/v1/merchant/topup"))
+    .header("Content-Type", "application/json")
+    .header("X-API-Key", System.getenv("GATELY_API_KEY"))
+    .POST(HttpRequest.BodyPublishers.ofString(json)).build();`;
+
+const webhookCurl = `# Register a webhook endpoint (returns id & HMAC secret)
+curl -X POST https://api.gately.top/v1/merchant/webhooks \\
+  -H "Content-Type: application/json" \\
+  -H "X-API-Key: gtl_live_your_api_key" \\
+  -d '{"url":"https://yourstore.com/webhooks/gately"}'
+
+# Incoming HTTP Headers on delivery:
 # X-Gately-Event: invoice.paid
 # X-Gately-Signature: <hmac-sha256-hex>`;
 
@@ -179,7 +246,7 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
     .header("Idempotency-Key", UUID.randomUUID().toString())
     .POST(HttpRequest.BodyPublishers.ofString(json)).build();`;
 ---
-<BaseLayout title="Developer Documentation | Gately" description="Authenticate, create pooled or dedicated crypto invoices, verify HMAC-SHA256 webhooks, and trigger idempotent payouts with Gately API.">
+<BaseLayout title="Developer Documentation | Gately" description="Authenticate, create HD-derived custodial or non-custodial crypto invoices, manage webhooks, and trigger idempotent payouts with Gately API.">
   <style>
     .docs-topbar {
       position: sticky;
@@ -206,9 +273,62 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
       display: flex;
       align-items: center;
     }
+    #docs-search {
+      width: 100%;
+      padding: 11px 78px 11px 42px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: none;
+      box-shadow: var(--shadow-sm);
+      color: var(--ink);
+      font-size: 0.92rem;
+      outline: none;
+    }
+    #docs-search::-webkit-search-cancel-button,
+    #docs-search::-webkit-search-decoration {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .docs-kbd-badge {
+      position: absolute;
+      right: 12px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      background: var(--bg-muted);
+      padding: 3px 8px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+    .docs-search-clear {
+      position: absolute;
+      right: 12px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: none;
+      background: var(--bg-muted);
+      color: var(--ink-secondary);
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .docs-search-clear:hover {
+      background: #e2e8f0;
+      color: var(--ink);
+    }
+    .docs-search-wrap.has-value .docs-kbd-badge {
+      display: none;
+    }
+    .docs-search-wrap.has-value .docs-search-clear {
+      display: inline-flex;
+    }
     .docs-shell {
       display: grid;
-      grid-template-columns: 240px minmax(0, 1fr);
+      grid-template-columns: 248px minmax(0, 1fr);
       gap: 40px;
       width: 100%;
       max-width: 1440px;
@@ -226,12 +346,27 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
       padding: 18px;
       box-shadow: var(--shadow-sm);
     }
+    .docs-nav-toggle {
+      display: none;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: none;
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 0.88rem;
+      font-weight: 700;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+    }
     .docs-sidebar-title {
       font-size: 0.72rem;
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      color: var(--ink-muted);
+      color: var(--ink-secondary);
       margin-bottom: 10px;
     }
     .docs-nav-link {
@@ -298,9 +433,9 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
     .code-lang-pill {
       font-family: "JetBrains Mono", monospace;
       font-size: 0.72rem;
-      color: #94a3b8;
+      color: #cbd5e1;
       margin-left: 10px;
-      text-transform: uppercase;
+      font-weight: 600;
     }
     .code-body {
       overflow-x: auto;
@@ -317,44 +452,82 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
       border-radius: 6px;
       font-size: 0.72rem;
       font-weight: 600;
-      background: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.12);
       color: #e2e8f0;
       border: none;
       cursor: pointer;
       transition: 0.15s ease;
     }
-    .copy-btn:hover { background: rgba(255, 255, 255, 0.2); }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.22); }
     .doc-section { scroll-margin-top: 156px; min-width: 0; }
+    .doc-section :not(pre) > code {
+      background: rgba(15, 23, 42, 0.06);
+      color: var(--ink);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.85em;
+      font-weight: 500;
+      word-break: break-word;
+    }
+    .docs-table-wrap {
+      overflow-x: auto;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+      padding: 12px 16px;
+    }
+    .docs-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      text-align: left;
+    }
+    .docs-table th {
+      padding: 8px 6px;
+      color: var(--ink-secondary);
+      border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    .docs-table td {
+      padding: 10px 6px;
+      color: var(--ink-secondary);
+      border-bottom: 1px solid rgba(15, 23, 42, 0.05);
+      vertical-align: top;
+    }
+    .docs-table tr:last-child td {
+      border-bottom: none;
+    }
     #docs-list { min-width: 0; }
     @media (max-width: 860px) {
       .docs-topbar { position: static; }
       .docs-shell { grid-template-columns: 1fr; gap: 20px; padding: 24px 16px 48px; }
-      .docs-sidebar { position: static; }
+      .docs-sidebar { position: static; max-height: none; }
+      .docs-nav-toggle { display: flex; }
+      .docs-sidebar-nav { display: none; margin-top: 14px; }
+      .docs-sidebar.is-open .docs-sidebar-nav { display: block; }
+      .doc-section { scroll-margin-top: 86px; }
     }
   </style>
 
   <!-- TOP DOCS NAVIGATION & SEARCH BAR -->
   <div class="docs-topbar">
     <div class="container docs-topbar-inner">
-      <div class="docs-search-wrap">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;left:14px;pointer-events:none;">
+      <div class="docs-search-wrap" id="docs-search-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-secondary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;left:14px;pointer-events:none;">
           <circle cx="11" cy="11" r="8"></circle>
           <path d="m21 21-4.3-4.3"></path>
         </svg>
         <input
           id="docs-search"
           type="search"
-          placeholder="Search API docs (webhook, checkout_url, idempotency, deposit_address)..."
+          placeholder="Search API docs (webhook_id, topup, settlement-mode, 402)..."
           aria-label="Search developer documentation"
-          style="width:100%;padding:11px 74px 11px 42px;border-radius:12px;background:#ffffff;border:none;box-shadow:var(--shadow-sm);color:var(--ink);font-size:0.92rem;outline:none;"
         />
-        <span style="position:absolute;right:12px;font-size:0.72rem;font-weight:600;color:var(--ink-muted);background:var(--bg-muted);padding:3px 8px;border-radius:6px;pointer-events:none;">
-          Ctrl + K
-        </span>
+        <span class="docs-kbd-badge">Ctrl + K</span>
+        <button type="button" id="docs-search-inline-clear" class="docs-search-clear" aria-label="Clear search">&times;</button>
       </div>
 
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <span id="docs-count" style="font-size:0.78rem;color:var(--ink-muted);font-weight:600;">10 sections</span>
+        <span id="docs-count" style="font-size:0.78rem;color:var(--ink-secondary);font-weight:600;">11 sections</span>
         <div class="lang-tabs">
           <button type="button" class="lang-tab active" data-lang="curl">cURL</button>
           <button type="button" class="lang-tab" data-lang="node">Node.js</button>
@@ -368,27 +541,35 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
 
   <!-- 2-COLUMN DOCS SHELL: LEFT SIDEBAR + CONTENT -->
   <div class="docs-shell">
-    <aside class="docs-sidebar" aria-label="Documentation topics">
-      <div class="docs-sidebar-title">Platform Concepts</div>
-      <nav style="display:grid;gap:4px;margin-bottom:18px;">
-        <a href="#sec-custodial" class="docs-nav-link active" data-target="sec-custodial">Custodial Mode (0.5%)</a>
-        <a href="#sec-non-custodial" class="docs-nav-link" data-target="sec-non-custodial">Non-Custodial Mode ($1)</a>
-        <a href="#sec-hybrid" class="docs-nav-link" data-target="sec-hybrid">Hybrid &amp; Mode Switching</a>
-      </nav>
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation topics">
+      <button type="button" class="docs-nav-toggle" id="docs-nav-toggle" aria-expanded="false" aria-controls="docs-sidebar-nav">
+        <span>Documentation Menu</span>
+        <span id="docs-nav-chevron" aria-hidden="true">&#9662;</span>
+      </button>
 
-      <div class="docs-sidebar-title">API Reference</div>
-      <nav style="display:grid;gap:4px;">
-        <a href="#sec-tiers" class="docs-nav-link" data-target="sec-tiers">1. Invoice Types &amp; Tiers</a>
-        <a href="#sec-auth" class="docs-nav-link" data-target="sec-auth">2. Authentication</a>
-        <a href="#sec-create" class="docs-nav-link" data-target="sec-create">3. Create an Invoice</a>
-        <a href="#sec-webhooks" class="docs-nav-link" data-target="sec-webhooks">4. Webhooks &amp; HMAC</a>
-        <a href="#sec-payouts" class="docs-nav-link" data-target="sec-payouts">5. Idempotent Payouts</a>
-        <a href="#sec-ratelimits" class="docs-nav-link" data-target="sec-ratelimits">6. Rate Limits</a>
-        <a href="#sec-errors" class="docs-nav-link" data-target="sec-errors">7. Error Codes</a>
-      </nav>
-      <div style="margin-top:18px;padding-top:14px;box-shadow:inset 0 1px 0 rgba(15,23,42,0.06);font-size:0.78rem;color:var(--ink-muted);">
-        Base URL:<br />
-        <code style="color:var(--ink);font-weight:600;">https://api.gately.top</code>
+      <div class="docs-sidebar-nav" id="docs-sidebar-nav">
+        <div class="docs-sidebar-title">Platform Concepts</div>
+        <nav style="display:grid;gap:4px;margin-bottom:18px;">
+          <a href="#sec-custodial" class="docs-nav-link active" data-target="sec-custodial">Custodial Mode (0.5%)</a>
+          <a href="#sec-non-custodial" class="docs-nav-link" data-target="sec-non-custodial">Non-Custodial Mode ($1)</a>
+          <a href="#sec-hybrid" class="docs-nav-link" data-target="sec-hybrid">Hybrid &amp; Mode Switching</a>
+        </nav>
+
+        <div class="docs-sidebar-title">API Reference</div>
+        <nav style="display:grid;gap:4px;">
+          <a href="#sec-tiers" class="docs-nav-link" data-target="sec-tiers">1. Mode Comparison</a>
+          <a href="#sec-auth" class="docs-nav-link" data-target="sec-auth">2. Authentication</a>
+          <a href="#sec-create" class="docs-nav-link" data-target="sec-create">3. Create an Invoice</a>
+          <a href="#sec-balances" class="docs-nav-link" data-target="sec-balances">4. Balances &amp; Top-Up</a>
+          <a href="#sec-webhooks" class="docs-nav-link" data-target="sec-webhooks">5. Webhooks &amp; HMAC</a>
+          <a href="#sec-payouts" class="docs-nav-link" data-target="sec-payouts">6. Idempotent Payouts</a>
+          <a href="#sec-ratelimits" class="docs-nav-link" data-target="sec-ratelimits">7. Rate Limits</a>
+          <a href="#sec-errors" class="docs-nav-link" data-target="sec-errors">8. Error Codes</a>
+        </nav>
+        <div style="margin-top:18px;padding-top:14px;box-shadow:inset 0 1px 0 rgba(15,23,42,0.06);font-size:0.78rem;color:var(--ink-secondary);">
+          Base URL:<br />
+          <code style="color:var(--ink);font-weight:600;">https://api.gately.top</code>
+        </div>
       </div>
     </aside>
 
@@ -405,31 +586,39 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
         <!-- Platform Concepts: Custodial Tier -->
         <article id="sec-custodial" class="surface-card doc-section" style="background:var(--bg-soft);">
           <span style="font-size:0.75rem;font-weight:700;color:var(--emerald);background:var(--emerald-soft);padding:3px 10px;border-radius:999px;">Platform Concept</span>
-          <h2 style="margin:10px 0 10px;font-size:1.3rem;">Custodial Tier (0.5% + gas)</h2>
+          <h2 style="margin:10px 0 10px;font-size:1.3rem;">Custodial Mode (0.5% + gas)</h2>
           <p style="color:var(--ink-secondary);margin-bottom:12px;">
-            The <strong>Custodial Tier</strong> lets you start accepting crypto immediately with zero setup fee and no gas pre-funding. Gately manages the hot pool infrastructure and credits your internal double-entry ledger as soon as confirmations complete.
+            <strong>Custodial Mode</strong> lets you start accepting crypto immediately with zero setup fee and no gas pre-funding. Gately credits your internal double-entry ledger as soon as confirmations complete.
           </p>
           <ul style="margin:0 0 0 18px;color:var(--ink-secondary);font-size:0.9rem;display:grid;gap:6px;">
-            <li><strong>Fee &amp; Minimum:</strong> <code>0.5% + network gas</code> per settled payment, with a <code>0.2 USDT</code> minimum invoice.</li>
-            <li><strong>Concurrency:</strong> Up to <strong>10 concurrent open invoices</strong> per merchant.</li>
-            <li><strong>Supported Networks:</strong> Low-gas chains only — <strong>BSC, opBNB, Base, Polygon, and TON</strong>.</li>
-            <li><strong>Matching &amp; Over/Underpayments:</strong> EVM chains reserve a unique 4-decimal suffix (e.g. <code>12.5001</code>) for 15 minutes; TON uses a unique <code>memo_tag</code>. Overpayments credit the full received amount minus fee, and underpayments still credit your ledger so funds are never lost.</li>
+            <li><strong>HD Per-Invoice Addresses:</strong> When platform HD derivation is enabled, each custodial invoice receives a unique HD deposit address derived from the platform master seed (<code>derivation_index</code>) and queues a background <code>sweep_jobs</code> transfer upon settlement.</li>
+            <li><strong>Legacy Suffix / Memo Fallback:</strong> If HD derivation is not active, EVM chains reserve a unique 4-decimal suffix (e.g. <code>12.5001</code>) for 15 minutes and TON uses a unique <code>memo_tag</code>.</li>
+            <li><strong>Over/Underpayments &amp; Concurrency:</strong> Overpayments credit the full received amount minus fee, and underpayments still credit your ledger. Up to <strong>10 concurrent open invoices</strong> per merchant on <strong>BSC, opBNB, Base, Polygon, and TON</strong> (<code>0.2 USDT</code> minimum).</li>
+            <li><strong>Custodial Autopay Top-Up:</strong> Fund your internal ledger directly via <code>POST /v1/merchant/topup</code> with <code>&gt;= $0.50</code>, <code>0%</code> platform fee, and any-amount settlement (sweep gas applies when HD-derived).</li>
           </ul>
         </article>
 
         <!-- Platform Concepts: Non-Custodial Tier -->
         <article id="sec-non-custodial" class="surface-card doc-section" style="background:var(--bg-soft);">
           <span style="font-size:0.75rem;font-weight:700;color:var(--primary);background:var(--primary-soft);padding:3px 10px;border-radius:999px;">Platform Concept</span>
-          <h2 style="margin:10px 0 10px;font-size:1.3rem;">Non-Custodial Tier ($1 one-time, 0% ongoing fee)</h2>
+          <h2 style="margin:10px 0 10px;font-size:1.3rem;">Non-Custodial Mode ($1 one-time, 0% ongoing fee)</h2>
           <p style="color:var(--ink-secondary);margin-bottom:12px;">
-            In the <strong>Non-Custodial Tier</strong>, there is <strong>no shared pooling</strong>—every merchant receives their own completely separate, specially provisioned seed wallet and isolated chain setup. Mnemonics are encrypted at rest with <strong>AES-256-GCM</strong> and never logged or exposed after setup.
+            In <strong>Non-Custodial Mode</strong>, there is <strong>no shared pooling</strong>—every merchant receives their own isolated BIP-39 seed wallet encrypted at rest with <strong>AES-256-GCM</strong>.
           </p>
-          <ul style="margin:0 0 0 18px;color:var(--ink-secondary);font-size:0.9rem;display:grid;gap:6px;">
-            <li><strong>Per-User Isolation (Zero Pooling):</strong> Each user gets a dedicated, independent BIP-39 seed wallet per chain—funds never mix with any other merchant or Gately pool.</li>
-            <li><strong>Fee Structure:</strong> <code>$1</code> one-time activation fee unlocks <strong>all supported chains</strong>, then <strong>0% ongoing platform fee</strong> forever.</li>
-            <li><strong>User-Managed Gas:</strong> You fund and manage all network gas fees yourself (<code>TRX</code> energy, <code>ETH</code>, <code>BNB</code>, <code>TON</code>, or <code>LTC</code> UTXOs) and withdraw directly via dashboard or <code>POST /v1/payouts</code>.</li>
-            <li><strong>Supported Networks:</strong> Available across <strong>all</strong> networks—and exclusively required for <strong>TRON (TRC20), Ethereum (ERC20), and Litecoin (Native SegWit)</strong>.</li>
+          <ul style="margin:0 0 14px 18px;color:var(--ink-secondary);font-size:0.9rem;display:grid;gap:6px;">
+            <li><strong>HD Per-Invoice Derivation:</strong> Every invoice derives a unique per-invoice HD address directly from your merchant BIP-39 seed—funds never mix with any other merchant or Gately pool.</li>
+            <li><strong>User-Managed Gas &amp; Exclusive Chains:</strong> You fund and manage network gas yourself (<code>TRX</code>, <code>ETH</code>, <code>BNB</code>, <code>TON</code>, or <code>LTC</code>) and withdraw via <code>POST /v1/payouts</code>. Required for <strong>TRON (TRC20), Ethereum (ERC20), and Litecoin (Native SegWit)</strong>.</li>
           </ul>
+          <div style="background:#ffffff;padding:14px 16px;border-radius:12px;box-shadow:var(--shadow-sm);">
+            <strong style="font-size:0.92rem;color:var(--ink);">$1 Activation Checkout Endpoints</strong>
+            <ul style="margin:8px 0 0 18px;color:var(--ink-secondary);font-size:0.86rem;display:grid;gap:4px;">
+              <li><code>GET /v1/merchant/non-custodial/status</code> — Check Non-Custodial activation status across chains.</li>
+              <li><code>POST /v1/merchant/non-custodial/checkout</code> — Create a <code>$1</code> one-time activation checkout session.</li>
+              <li><code>POST /v1/checkout/&#123;id&#125;/select</code> — Select chain &amp; asset on a flexible activation checkout.</li>
+              <li><code>POST /v1/merchant/non-custodial/checkout/&#123;id&#125;/cancel</code> — Cancel an open activation checkout.</li>
+              <li><code>POST /v1/merchant/non-custodial/activate</code> &amp; <code>POST /v1/merchant/chains/&#123;chain&#125;/activate</code> — Finalize Non-Custodial or per-chain activation.</li>
+            </ul>
+          </div>
         </article>
 
         <!-- Platform Concepts: Hybrid & Mode Switching -->
@@ -437,48 +626,51 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
           <span style="font-size:0.75rem;font-weight:700;color:#7e22ce;background:#f3e8ff;padding:3px 10px;border-radius:999px;">Platform Concept</span>
           <h2 style="margin:10px 0 10px;font-size:1.3rem;">Hybrid Mode &amp; Settlement Mode Switching</h2>
           <p style="color:var(--ink-secondary);margin-bottom:12px;">
-            Once you unlock the <strong>Non-Custodial Tier</strong> ($1 one-time across all chains), <strong>Dashboard → Settings</strong> lets you switch freely between <strong>Custodial</strong>, <strong>Non-Custodial</strong>, and <strong>Hybrid Mode</strong>:
+            Once Non-Custodial is activated (<code>$1</code> one-time), switch modes anytime via <strong>Dashboard → Settings</strong> or programmatically via the API:
           </p>
           <ul style="margin:0 0 0 18px;color:var(--ink-secondary);font-size:0.9rem;display:grid;gap:6px;">
-            <li><strong>Custodial Switch:</strong> Routes all new invoices through Gately's shared pool (<code>0.5% + gas</code>, zero gas setup). Available to every account by default.</li>
-            <li><strong>Non-Custodial Switch:</strong> Routes all new invoices to your isolated per-user BIP-39 seed wallets (<code>0%</code> platform fee, you manage gas).</li>
-            <li><strong>Hybrid Mode:</strong> Combines both—pass the optional <code>tier</code> parameter (<code>"pooled"</code> or <code>"dedicated"</code>) on <code>POST /v1/invoices</code> to choose per invoice, or omit <code>tier</code> to let Gately automatically select the optimal route for that chain.</li>
+            <li><strong>API Endpoint:</strong> <code>PUT /v1/merchant/settlement-mode</code> with JSON body <code>&#123; "settlement_mode": "custodial" | "non_custodial" | "hybrid" &#125;</code>. Returns <code>402 Payment Required</code> if Non-Custodial is not yet activated.</li>
+            <li><strong>Per-Invoice Override in Hybrid Mode:</strong> Pass optional <code>tier</code> (<code>"pooled"</code> for Custodial or <code>"dedicated"</code> for Non-Custodial) on <code>POST /v1/invoices</code>, or omit <code>tier</code> to let Gately auto-route to the optimal mode for that chain.</li>
           </ul>
         </article>
 
-        <!-- 1. Invoice Types -->
+        <!-- 1. Mode Comparison -->
         <article id="sec-tiers" class="surface-card doc-section" style="background:var(--bg-soft);">
-          <h2 style="margin-bottom:10px;font-size:1.25rem;">1. Settlement Modes &amp; Toggle Switching</h2>
+          <h2 style="margin-bottom:10px;font-size:1.25rem;">1. Settlement Modes Comparison</h2>
           <p style="color:var(--ink-secondary);margin-bottom:14px;">
-            In <strong>Dashboard → Settings</strong>, merchants can switch between three settlement modes. Custodial Mode is active for everyone by default, while Non-Custodial and Hybrid Modes unlock across all chains after a single <strong>$1 one-time activation</strong>:
+            Custodial Mode is active by default for all accounts. Non-Custodial and Hybrid Modes unlock across all chains after the single <code>$1</code> activation.
           </p>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">
-            <div style="background:#ffffff;padding:16px;border-radius:12px;box-shadow:var(--shadow-sm);">
-              <strong style="color:var(--emerald);">Custodial Mode (<code>"pooled"</code>)</strong>
-              <ul style="margin:8px 0 0 18px;color:var(--ink-secondary);font-size:0.88rem;display:grid;gap:4px;">
-                <li>Available immediately to all users</li>
-                <li>0.5% + network gas fee, 0.2 USDT minimum</li>
-                <li>Max 10 concurrent open invoices per merchant</li>
-                <li>Chains: BSC, opBNB, Base, Polygon, TON</li>
-              </ul>
-            </div>
-            <div style="background:#ffffff;padding:16px;border-radius:12px;box-shadow:var(--shadow-sm);">
-              <strong style="color:var(--primary);">Non-Custodial Mode (<code>"dedicated"</code>)</strong>
-              <ul style="margin:8px 0 0 18px;color:var(--ink-secondary);font-size:0.88rem;display:grid;gap:4px;">
-                <li>Unlocks all chains for $1 one-time, 0% ongoing fee</li>
-                <li>Isolated per-user BIP-39 seed wallets</li>
-                <li>Required for TRON (TRC20), Ethereum (ERC20), Litecoin</li>
-                <li>Merchant manages network gas</li>
-              </ul>
-            </div>
-            <div style="background:#ffffff;padding:16px;border-radius:12px;box-shadow:var(--shadow-sm);">
-              <strong style="color:#7e22ce;">Hybrid Mode (Auto / Optional <code>tier</code>)</strong>
-              <ul style="margin:8px 0 0 18px;color:var(--ink-secondary);font-size:0.88rem;display:grid;gap:4px;">
-                <li>Requires $1 Non-Custodial activation</li>
-                <li>Pass optional <code>tier</code> per invoice on <code>POST /v1/invoices</code></li>
-                <li>If <code>tier</code> is omitted, Gately auto-routes to the optimal mode for that chain</li>
-              </ul>
-            </div>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr>
+                  <th>Mode</th>
+                  <th>Fee &amp; Minimum</th>
+                  <th>Address Derivation</th>
+                  <th>Supported Chains</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong style="color:var(--emerald);">Custodial</strong> (<code>"pooled"</code>)</td>
+                  <td><code>0.5% + gas</code>, <code>0.2 USDT</code> min, max 10 open</td>
+                  <td>Platform HD seed (<code>sweep_jobs</code>) or suffix/memo fallback</td>
+                  <td>BSC, opBNB, Base, Polygon, TON</td>
+                </tr>
+                <tr>
+                  <td><strong style="color:var(--primary);">Non-Custodial</strong> (<code>"dedicated"</code>)</td>
+                  <td><code>$1</code> one-time, <code>0%</code> ongoing fee</td>
+                  <td>Merchant isolated BIP-39 HD seed</td>
+                  <td>All chains (required for TRON, Ethereum, Litecoin)</td>
+                </tr>
+                <tr>
+                  <td><strong style="color:#7e22ce;">Hybrid</strong> (Auto / <code>tier</code>)</td>
+                  <td>Per-invoice route fee</td>
+                  <td>Uses <code>"pooled"</code> or <code>"dedicated"</code> per invoice</td>
+                  <td>All chains (auto-routed if <code>tier</code> omitted)</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </article>
 
@@ -492,7 +684,7 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
                 <span style="background:#ff5f56;"></span>
                 <span style="background:#ffbd2e;"></span>
                 <span style="background:#27c93f;"></span>
-                <span class="code-lang-pill" data-active-label>curl</span>
+                <span class="code-lang-pill" data-active-label>cURL</span>
               </div>
               <button type="button" class="copy-btn">Copy</button>
             </div>
@@ -510,12 +702,12 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
         <article id="sec-create" class="surface-card doc-section" style="background:var(--bg-soft);">
           <h2 style="margin-bottom:10px;font-size:1.25rem;">3. Create an Invoice (Hosted Link &amp; Direct Wallet)</h2>
           <p style="color:var(--ink-secondary);margin-bottom:12px;">
-            Gately supports two top-level integration types on <code>POST /v1/invoices</code>, with two sub-modes for Hosted Checkout:
+            <code>POST /v1/invoices</code> allocates a unique HD per-invoice <code>deposit_address</code> (from the platform seed in Custodial mode with suffix/<code>memo_tag</code> fallback, or your merchant BIP-39 seed in Non-Custodial mode). Pass optional <code>webhook_id</code> to receive webhook events for the invoice.
           </p>
           <ul style="margin:0 0 14px 18px;color:var(--ink-secondary);font-size:0.9rem;display:grid;gap:6px;">
-            <li><strong>Type 1A — Fixed Hosted Checkout:</strong> Pass <code>fiat_amount</code>, <code>chain</code>, and <code>asset</code>. Gately locks the wallet address immediately and returns <code>checkout_url</code>.</li>
-            <li><strong>Type 1B — Flexible Hosted Checkout:</strong> Pass <strong>only</strong> <code>fiat_amount</code> (omit <code>chain</code> and <code>asset</code>). When the customer opens <code>checkout_url</code>, they choose their preferred blockchain and token first—the deposit address and quote are generated only after selection.</li>
-            <li><strong>Type 2 — Direct / Headless Wallet UI:</strong> Pass <code>fiat_amount</code>, <code>chain</code>, and <code>asset</code>, then render the returned <code>deposit_address</code>, <code>expected_amount</code>, and <code>memo_tag</code> directly inside your own app.</li>
+            <li><strong>Type 1A — Fixed Hosted Checkout:</strong> Pass <code>fiat_amount</code>, <code>chain</code>, and <code>asset</code>. Gately locks the HD wallet address immediately and returns <code>checkout_url</code>.</li>
+            <li><strong>Type 1B — Flexible Hosted Checkout:</strong> Pass <strong>only</strong> <code>fiat_amount</code> (omit <code>chain</code> and <code>asset</code>). The customer picks their chain &amp; token at <code>checkout_url</code> before the address and quote are generated.</li>
+            <li><strong>Type 2 — Direct / Headless Wallet UI:</strong> Pass <code>fiat_amount</code>, <code>chain</code>, and <code>asset</code>, then render <code>deposit_address</code>, <code>expected_amount</code>, and (if present) <code>memo_tag</code> directly in your app.</li>
           </ul>
           <div class="code-window">
             <div class="code-window-bar">
@@ -523,7 +715,7 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
                 <span style="background:#ff5f56;"></span>
                 <span style="background:#ffbd2e;"></span>
                 <span style="background:#27c93f;"></span>
-                <span class="code-lang-pill" data-active-label>curl</span>
+                <span class="code-lang-pill" data-active-label>cURL</span>
               </div>
               <button type="button" class="copy-btn">Copy</button>
             </div>
@@ -537,19 +729,57 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
           </div>
         </article>
 
-        <!-- 4. Webhooks -->
-        <article id="sec-webhooks" class="surface-card doc-section" style="background:var(--bg-soft);">
-          <h2 style="margin-bottom:10px;font-size:1.25rem;">4. Webhook Events &amp; HMAC-SHA256 Verification</h2>
-          <p style="color:var(--ink-secondary);margin-bottom:14px;">
-            Gately sends signed <code>POST</code> events (<code>invoice.paid</code>, <code>invoice.overpaid</code>, <code>invoice.underpaid</code>) to your <code>webhook_url</code> with exponential backoff retries. Verify <code>X-Gately-Signature</code> using your <code>webhook_secret</code>:
+        <!-- 4. Balances & Custodial Top-Up -->
+        <article id="sec-balances" class="surface-card doc-section" style="background:var(--bg-soft);">
+          <h2 style="margin-bottom:10px;font-size:1.25rem;">4. Balances &amp; Custodial Autopay Top-Up</h2>
+          <p style="color:var(--ink-secondary);margin-bottom:12px;">
+            Gately separates internal Custodial ledger balances from live Non-Custodial on-chain wallet balances:
           </p>
+          <ul style="margin:0 0 14px 18px;color:var(--ink-secondary);font-size:0.9rem;display:grid;gap:6px;">
+            <li><strong>Custodial Ledger Balances:</strong> <code>GET /v1/merchant/balances</code> returns your internal double-entry custodial ledger balances.</li>
+            <li><strong>Non-Custodial Index-0 Live Balances:</strong> <code>GET /v1/merchant/chains/balances</code> queries live on-chain balances at index <code>0</code> for each activated chain, returning <code>&#123; wallets: [&#123; chain, address, native_symbol, native_balance, low_gas, balances &#125;] &#125;</code>.</li>
+            <li><strong>Custodial Autopay Top-Up:</strong> <code>POST /v1/merchant/topup</code> with <code>&#123; chain, asset, fiat_amount &#125;</code> creates a custodial top-up invoice with a <code>$0.50</code> minimum clamp, <code>0%</code> platform fee (<code>fee_amount: "0"</code>), any-amount settlement, and sweep gas when HD-derived (<code>sweep_jobs</code>).</li>
+          </ul>
           <div class="code-window">
             <div class="code-window-bar">
               <div class="code-dots">
                 <span style="background:#ff5f56;"></span>
                 <span style="background:#ffbd2e;"></span>
                 <span style="background:#27c93f;"></span>
-                <span class="code-lang-pill" data-active-label>curl</span>
+                <span class="code-lang-pill" data-active-label>cURL</span>
+              </div>
+              <button type="button" class="copy-btn">Copy</button>
+            </div>
+            <div class="code-body">
+              <div data-code="curl"><Code code={balanceCurl} lang="bash" theme="github-dark-dimmed" /></div>
+              <div data-code="node" style="display:none;"><Code code={balanceNode} lang="js" theme="github-dark-dimmed" /></div>
+              <div data-code="python" style="display:none;"><Code code={balancePython} lang="python" theme="github-dark-dimmed" /></div>
+              <div data-code="go" style="display:none;"><Code code={balanceGo} lang="go" theme="github-dark-dimmed" /></div>
+              <div data-code="java" style="display:none;"><Code code={balanceJava} lang="java" theme="github-dark-dimmed" /></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 5. Webhooks -->
+        <article id="sec-webhooks" class="surface-card doc-section" style="background:var(--bg-soft);">
+          <h2 style="margin-bottom:10px;font-size:1.25rem;">5. Multi-Webhook CRUD &amp; HMAC-SHA256 Verification</h2>
+          <p style="color:var(--ink-secondary);margin-bottom:12px;">
+            Manage multiple webhook endpoints and bind them per invoice. <strong>No fallback rule:</strong> webhooks are <strong>only</strong> delivered when <code>webhook_id</code> is explicitly set on <code>POST /v1/invoices</code>—there is no fallback to a legacy merchant-level <code>webhook_url</code>.
+          </p>
+          <ul style="margin:0 0 14px 18px;color:var(--ink-secondary);font-size:0.9rem;display:grid;gap:6px;">
+            <li><code>GET /v1/merchant/webhooks</code> — List all registered webhook endpoints.</li>
+            <li><code>POST /v1/merchant/webhooks</code> — Create a webhook endpoint and receive its signing <code>secret</code>.</li>
+            <li><code>DELETE /v1/merchant/webhooks/&#123;id&#125;</code> — Remove a webhook endpoint.</li>
+            <li><code>POST /v1/merchant/webhooks/&#123;id&#125;/test</code> — Trigger a signed test delivery.</li>
+            <li><strong>Signed Events:</strong> <code>invoice.paid</code>, <code>invoice.overpaid</code>, <code>invoice.underpaid</code> with <code>X-Gately-Signature</code> (HMAC-SHA256 hex) and exponential backoff retries.</li>
+          </ul>
+          <div class="code-window">
+            <div class="code-window-bar">
+              <div class="code-dots">
+                <span style="background:#ff5f56;"></span>
+                <span style="background:#ffbd2e;"></span>
+                <span style="background:#27c93f;"></span>
+                <span class="code-lang-pill" data-active-label>cURL</span>
               </div>
               <button type="button" class="copy-btn">Copy</button>
             </div>
@@ -563,17 +793,21 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
           </div>
         </article>
 
-        <!-- 5. Idempotent Payouts -->
+        <!-- 6. Idempotent Payouts -->
         <article id="sec-payouts" class="surface-card doc-section" style="background:var(--bg-soft);">
-          <h2 style="margin-bottom:10px;font-size:1.25rem;">5. Idempotent Payouts</h2>
-          <p style="color:var(--ink-secondary);margin-bottom:14px;"><code>POST /v1/payouts</code> requires an <code>Idempotency-Key</code> header so network retries never broadcast duplicate transactions.</p>
+          <h2 style="margin-bottom:10px;font-size:1.25rem;">6. Idempotent Payouts</h2>
+          <p style="color:var(--ink-secondary);margin-bottom:12px;"><code>POST /v1/payouts</code> requires an <code>Idempotency-Key</code> header so network retries never broadcast duplicate transactions.</p>
+          <ul style="margin:0 0 14px 18px;color:var(--ink-secondary);font-size:0.9rem;display:grid;gap:6px;">
+            <li><strong>Custodial Payouts:</strong> Charge <code>0.5% + estimated EVM native gas</code>, debited upfront from your internal ledger before broadcasting.</li>
+            <li><strong>Non-Custodial Payouts:</strong> Charge <code>0%</code> platform fee, but perform a <strong>live native gas balance pre-check</strong> on-chain (<code>native_balance &lt;= 0</code> is rejected).</li>
+          </ul>
           <div class="code-window">
             <div class="code-window-bar">
               <div class="code-dots">
                 <span style="background:#ff5f56;"></span>
                 <span style="background:#ffbd2e;"></span>
                 <span style="background:#27c93f;"></span>
-                <span class="code-lang-pill" data-active-label>curl</span>
+                <span class="code-lang-pill" data-active-label>cURL</span>
               </div>
               <button type="button" class="copy-btn">Copy</button>
             </div>
@@ -587,57 +821,62 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
           </div>
         </article>
 
-        <!-- 6. Rate Limits -->
+        <!-- 7. Rate Limits -->
         <article id="sec-ratelimits" class="surface-card doc-section" style="background:var(--bg-soft);">
-          <h2 style="margin-bottom:10px;font-size:1.25rem;">6. Rate Limits</h2>
+          <h2 style="margin-bottom:10px;font-size:1.25rem;">7. Rate Limits</h2>
           <p style="color:var(--ink-secondary);margin-bottom:12px;">
-            To protect API availability across all merchants, Gately enforces a fixed-window rate limit backed by Redis (with automatic in-memory fail-open fallback):
+            To protect API availability across all merchants, Gately enforces fixed-window per-IP rate limits backed by Redis (with automatic in-memory fail-open fallback):
           </p>
           <ul style="margin:0 0 0 18px;color:var(--ink-secondary);font-size:0.9rem;display:grid;gap:6px;">
-            <li><strong>API Request Limit:</strong> <strong>120 requests per minute</strong> per client IP (resolved from Cloudflare's <code>CF-Connecting-IP</code> header).</li>
-            <li><strong>Exceeded Response:</strong> HTTP <code>429 Too Many Requests</code> with <code>&#123;"error": "rate limit exceeded"&#125;</code>.</li>
-            <li><strong>Custodial Concurrency Cap:</strong> Up to <strong>10 concurrent open invoices</strong> per merchant on the Custodial Tier (15-minute expiry window).</li>
+            <li><strong>General API Limit:</strong> <strong>120 requests per minute</strong> per client IP (resolved from Cloudflare's <code>CF-Connecting-IP</code> header).</li>
+            <li><strong>Auth Endpoint Limit:</strong> <strong>15 requests per minute</strong> per client IP on <code>/v1/auth/*</code> endpoints.</li>
+            <li><strong>Exceeded Response:</strong> HTTP <code>429 Too Many Requests</code> with header <code>Retry-After: 60</code> and body <code>&#123;"error": "rate limit exceeded"&#125;</code>.</li>
+            <li><strong>Custodial Concurrency Cap:</strong> Up to <strong>10 concurrent open invoices</strong> per merchant on Custodial Mode (15-minute expiry window).</li>
           </ul>
         </article>
 
-        <!-- 7. Error Codes -->
+        <!-- 8. Error Codes -->
         <article id="sec-errors" class="surface-card doc-section" style="background:var(--bg-soft);">
-          <h2 style="margin-bottom:10px;font-size:1.25rem;">7. Error Codes</h2>
+          <h2 style="margin-bottom:10px;font-size:1.25rem;">8. Error Codes</h2>
           <p style="color:var(--ink-secondary);margin-bottom:14px;">
             All API errors return a standard JSON payload: <code>&#123;"error": "human-readable message"&#125;</code> paired with the appropriate HTTP status code:
           </p>
-          <div style="overflow-x:auto;background:#ffffff;border-radius:12px;box-shadow:var(--shadow-sm);padding:12px 16px;">
-            <table style="width:100%;border-collapse:collapse;font-size:0.88rem;text-align:left;">
+          <div class="docs-table-wrap">
+            <table class="docs-table">
               <thead>
-                <tr style="color:var(--ink-muted);border-bottom:1px solid rgba(15,23,42,0.08);">
-                  <th style="padding:8px 6px;">HTTP Status</th>
-                  <th style="padding:8px 6px;">Meaning &amp; Common Causes</th>
+                <tr>
+                  <th>HTTP Status</th>
+                  <th>Meaning &amp; Common Causes</th>
                 </tr>
               </thead>
-              <tbody style="color:var(--ink-secondary);">
-                <tr style="border-bottom:1px solid rgba(15,23,42,0.05);">
-                  <td style="padding:10px 6px;"><code>400 Bad Request</code></td>
-                  <td style="padding:10px 6px;">Invalid JSON, unsupported chain/asset, below <code>0.2 USDT</code> custodial minimum, 10 open custodial invoice cap reached, missing <code>Idempotency-Key</code>, or invalid destination address.</td>
-                </tr>
-                <tr style="border-bottom:1px solid rgba(15,23,42,0.05);">
-                  <td style="padding:10px 6px;"><code>401 Unauthorized</code></td>
-                  <td style="padding:10px 6px;">Missing, invalid, revoked, or expired <code>X-API-Key</code> or Bearer JWT token.</td>
-                </tr>
-                <tr style="border-bottom:1px solid rgba(15,23,42,0.05);">
-                  <td style="padding:10px 6px;"><code>404 Not Found</code></td>
-                  <td style="padding:10px 6px;">Invoice or merchant resource does not exist or does not belong to your account.</td>
-                </tr>
-                <tr style="border-bottom:1px solid rgba(15,23,42,0.05);">
-                  <td style="padding:10px 6px;"><code>409 Conflict</code></td>
-                  <td style="padding:10px 6px;">Email address is already registered.</td>
-                </tr>
-                <tr style="border-bottom:1px solid rgba(15,23,42,0.05);">
-                  <td style="padding:10px 6px;"><code>429 Too Many Requests</code></td>
-                  <td style="padding:10px 6px;">Exceeded the 120 requests/minute per-IP rate limit. Back off and retry.</td>
+              <tbody>
+                <tr>
+                  <td><code>400 Bad Request</code></td>
+                  <td>Invalid JSON, unsupported chain/asset, below <code>0.2 USDT</code> custodial minimum (or <code>$0.50</code> top-up minimum), 10 open custodial invoice cap reached, insufficient native gas on Non-Custodial payout, missing <code>Idempotency-Key</code>, or invalid destination address.</td>
                 </tr>
                 <tr>
-                  <td style="padding:10px 6px;"><code>500 Internal Server Error</code></td>
-                  <td style="padding:10px 6px;">Unexpected server or database error. Safe to retry idempotent requests using the same <code>Idempotency-Key</code>.</td>
+                  <td><code>401 Unauthorized</code></td>
+                  <td>Missing, invalid, revoked, or expired <code>X-API-Key</code> or Bearer JWT token.</td>
+                </tr>
+                <tr>
+                  <td><code>402 Payment Required</code></td>
+                  <td>Non-Custodial activation required. Returned when switching to <code>non_custodial</code> or <code>hybrid</code> settlement mode or using dedicated chains before completing the <code>$1</code> activation checkout.</td>
+                </tr>
+                <tr>
+                  <td><code>404 Not Found</code></td>
+                  <td>Invoice, webhook, or merchant resource does not exist or does not belong to your account.</td>
+                </tr>
+                <tr>
+                  <td><code>409 Conflict</code></td>
+                  <td>Email address is already registered.</td>
+                </tr>
+                <tr>
+                  <td><code>429 Too Many Requests</code></td>
+                  <td>Exceeded the <code>120 req/min</code> general API limit or <code>15 req/min</code> limit on <code>/v1/auth/*</code>. Check the <code>Retry-After: 60</code> header before retrying.</td>
+                </tr>
+                <tr>
+                  <td><code>500 Internal Server Error</code></td>
+                  <td>Unexpected server or database error. Safe to retry idempotent requests using the same <code>Idempotency-Key</code>.</td>
                 </tr>
               </tbody>
             </table>
@@ -653,16 +892,31 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
   </div>
 
   <script is:inline>
+    const LANG_LABELS = {
+      curl: "cURL",
+      node: "Node.js",
+      python: "Python",
+      go: "Go",
+      java: "Java",
+    };
+
+    const searchWrap = document.getElementById("docs-search-wrap");
     const searchInput = document.getElementById("docs-search");
+    const inlineClearBtn = document.getElementById("docs-search-inline-clear");
     const sections = Array.from(document.querySelectorAll(".doc-section"));
     const langTabs = Array.from(document.querySelectorAll(".lang-tab"));
     const navLinks = Array.from(document.querySelectorAll(".docs-nav-link"));
     const countEl = document.getElementById("docs-count");
     const emptyEl = document.getElementById("docs-empty");
     const clearBtn = document.getElementById("docs-clear");
+    const sidebar = document.getElementById("docs-sidebar");
+    const navToggle = document.getElementById("docs-nav-toggle");
+    const navChevron = document.getElementById("docs-nav-chevron");
 
     function filterDocs() {
-      const q = (searchInput.value || "").trim().toLowerCase();
+      const raw = searchInput?.value || "";
+      const q = raw.trim().toLowerCase();
+      searchWrap?.classList.toggle("has-value", raw.length > 0);
       let visible = 0;
       sections.forEach((sec) => {
         const text = (sec.textContent || "").toLowerCase();
@@ -670,39 +924,80 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
         sec.style.display = show ? "block" : "none";
         if (show) visible++;
       });
-      countEl.textContent = visible + (visible === 1 ? " section" : " sections");
-      emptyEl.style.display = visible === 0 ? "block" : "none";
+      if (countEl) {
+        countEl.textContent = visible + (visible === 1 ? " section" : " sections");
+      }
+      if (emptyEl) {
+        emptyEl.style.display = visible === 0 ? "block" : "none";
+      }
+    }
+
+    function clearSearch() {
+      if (!searchInput) return;
+      searchInput.value = "";
+      filterDocs();
+      searchInput.focus();
     }
 
     searchInput?.addEventListener("input", filterDocs);
+    clearBtn?.addEventListener("click", clearSearch);
+    inlineClearBtn?.addEventListener("click", clearSearch);
 
-    clearBtn?.addEventListener("click", () => {
-      searchInput.value = "";
-      filterDocs();
+    navToggle?.addEventListener("click", () => {
+      const open = sidebar?.classList.toggle("is-open");
+      navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      if (navChevron) navChevron.innerHTML = open ? "&#9652;" : "&#9662;";
     });
 
     langTabs.forEach((tab) => {
       tab.addEventListener("click", () => {
-        const lang = tab.getAttribute("data-lang");
+        const lang = tab.getAttribute("data-lang") || "curl";
+        const label = LANG_LABELS[lang] || lang;
         langTabs.forEach((t) => t.classList.toggle("active", t === tab));
         document.querySelectorAll("[data-code]").forEach((el) => {
           el.style.display = el.getAttribute("data-code") === lang ? "block" : "none";
         });
         document.querySelectorAll("[data-active-label]").forEach((lbl) => {
-          lbl.textContent = lang;
+          lbl.textContent = label;
         });
       });
     });
 
-    document.querySelectorAll(".copy-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const win = btn.closest(".code-window");
-        const visibleBlock = Array.from(win.querySelectorAll("[data-code]")).find((el) => el.style.display !== "none");
-        if (visibleBlock) {
-          navigator.clipboard.writeText(visibleBlock.textContent || "");
-          btn.textContent = "Copied";
-          setTimeout(() => (btn.textContent = "Copy"), 1500);
+    async function copyTextWithFallback(text) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch {
+          // Fall through to legacy textarea fallback for non-HTTPS or restricted contexts
         }
+      }
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+
+    document.querySelectorAll(".copy-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const win = btn.closest(".code-window");
+        const visibleBlock = Array.from(win?.querySelectorAll("[data-code]") || []).find(
+          (el) => el.style.display !== "none"
+        );
+        if (!visibleBlock) return;
+        const ok = await copyTextWithFallback(visibleBlock.textContent || "");
+        btn.textContent = ok ? "Copied" : "Failed";
+        setTimeout(() => (btn.textContent = "Copy"), 1500);
       });
     });
 
@@ -710,6 +1005,11 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
       link.addEventListener("click", () => {
         navLinks.forEach((l) => l.classList.remove("active"));
         link.classList.add("active");
+        if (window.innerWidth <= 860 && sidebar?.classList.contains("is-open")) {
+          sidebar.classList.remove("is-open");
+          navToggle?.setAttribute("aria-expanded", "false");
+          if (navChevron) navChevron.innerHTML = "&#9662;";
+        }
       });
     });
 
@@ -729,12 +1029,22 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
     }
 
     window.addEventListener("keydown", (e) => {
+      const active = document.activeElement;
+      const tag = active?.tagName;
+      const isEditable =
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        Boolean(active && active.isContentEditable);
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         searchInput?.focus();
-      } else if (e.key === "/" && document.activeElement !== searchInput) {
+      } else if (e.key === "/" && !isEditable) {
         e.preventDefault();
         searchInput?.focus();
+      } else if (e.key === "Escape" && active === searchInput && searchInput?.value) {
+        clearSearch();
       }
     });
   </script>
