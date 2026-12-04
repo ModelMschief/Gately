@@ -3,7 +3,7 @@ import { CHAIN_REGISTRY } from "@gately/shared";
 
 export const GET: APIRoute = ({ site }) => {
   const baseUrl = (site?.toString() ?? "https://gately.top").replace(/\/+$/, "");
-  const today = new Date().toISOString().split("T")[0];
+  const lastmod = "2026-12-04";
 
   const staticPaths = [
     { path: "/", priority: "1.0", changefreq: "weekly" },
@@ -25,7 +25,7 @@ export const GET: APIRoute = ({ site }) => {
     .map(
       ({ path, priority, changefreq }) => `  <url>
     <loc>${baseUrl}${path}</loc>
-    <lastmod>${today}</lastmod>
+    <lastmod>${lastmod}</lastmod>
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`

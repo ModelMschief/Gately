@@ -52,6 +52,168 @@ const faqSchema = {
     },
   })),
 };
+
+interface ChainTechNote {
+  title: string;
+  summary: string;
+  bullets: string[];
+  siblingIds: string[];
+  useCases: { href: string; label: string }[];
+  comparisons: { href: string; label: string }[];
+}
+
+const CHAIN_TECH_NOTES: Record<string, ChainTechNote> = {
+  bsc: {
+    title: "BEP20 Stablecoin Routing & Gas Profile",
+    summary:
+      "BNB Smart Chain delivers ~3-second block times and sub-cent BEP20 token transfers, making it Gately's primary rail for high-frequency USDT and USDC checkouts.",
+    bullets: [
+      "Supports both Custodial Pooled (0.5% fee, 0.2 USDT min) with deterministic 4-decimal amount suffixes or HD addresses, and Non-Custodial ($1 one-time, 0% fee).",
+      "Requires 5 confirmations (~15s) before firing signed HMAC-SHA256 settlement webhooks.",
+      "Non-Custodial token sweeps use native BNB for gas; native BNB invoices require no extra gas token.",
+    ],
+    siblingIds: ["opbnb", "polygon", "tron"],
+    useCases: [
+      { href: "/use-cases/saas-usdt-billing", label: "SaaS & API USDT Billing" },
+    ],
+    comparisons: [
+      { href: "/compare/nowpayments", label: "Gately vs NOWPayments" },
+      { href: "/compare/cryptomus", label: "Gately vs Cryptomus" },
+    ],
+  },
+  opbnb: {
+    title: "opBNB L2 Ultra-Low Gas Architecture",
+    summary:
+      "opBNB is an Optimism-stack Layer 2 anchored to BNB Smart Chain, offering sub-second block production and near-zero gas costs for micro-payments.",
+    bullets: [
+      "5 confirmations settle in ~5 seconds, ideal for instant digital goods and API credit top-ups from 0.2 USDT.",
+      "Available on Custodial Pooled (0.5% fee, zero gas management) and Non-Custodial ($1 setup, 0% ongoing fee) with BNB as L2 gas.",
+      "EVM-compatible address format and HD derivation path shared across Gately's EVM driver.",
+    ],
+    siblingIds: ["bsc", "base", "polygon"],
+    useCases: [
+      { href: "/use-cases/saas-usdt-billing", label: "SaaS & API USDT Billing" },
+    ],
+    comparisons: [
+      { href: "/compare/nowpayments", label: "Gately vs NOWPayments" },
+      { href: "/compare/btcpay", label: "Gately vs BTCPay Server" },
+    ],
+  },
+  base: {
+    title: "Base L2 Native USDC & Low-Fee Finality",
+    summary:
+      "Base is Coinbase's Ethereum L2 rollup featuring native Circle USDC (6 decimals) and Bridged/Native USDT with low L2 execution fees.",
+    bullets: [
+      "5 L2 confirmations complete in ~10 seconds with 0.2 USDC/USDT minimum on Custodial Pooled mode.",
+      "Non-Custodial wallets use ETH on Base for gas when sweeping ERC20 tokens to external addresses.",
+      "Ideal for US/global SaaS merchants settling directly in native USDC without Ethereum L1 gas spikes.",
+    ],
+    siblingIds: ["opbnb", "polygon", "ethereum"],
+    useCases: [
+      { href: "/use-cases/saas-usdt-billing", label: "SaaS & API USDT Billing" },
+    ],
+    comparisons: [
+      { href: "/compare/nowpayments", label: "Gately vs NOWPayments" },
+      { href: "/compare/cryptomus", label: "Gately vs Cryptomus" },
+    ],
+  },
+  polygon: {
+    title: "Polygon PoS Stablecoin Confirmation & POL Gas",
+    summary:
+      "Polygon PoS provides mature USDT and native USDC liquidity with low transaction fees and predictable 10-confirmation settlement.",
+    bullets: [
+      "10 confirmations (~20s) protect against shallow PoS chain reorgs before webhook delivery.",
+      "Both USDT and USDC use 6 decimals with a 0.2 USDT/USDC minimum in Custodial Pooled mode.",
+      "Non-Custodial sweeps require a small POL balance for gas on merchant-owned index-0 wallets.",
+    ],
+    siblingIds: ["bsc", "base", "opbnb"],
+    useCases: [
+      { href: "/use-cases/saas-usdt-billing", label: "SaaS & API USDT Billing" },
+    ],
+    comparisons: [
+      { href: "/compare/nowpayments", label: "Gately vs NOWPayments" },
+      { href: "/compare/cryptomus", label: "Gately vs Cryptomus" },
+    ],
+  },
+  ton: {
+    title: "TON Memo Routing & Telegram Mini App Settlement",
+    summary:
+      "The Open Network (TON) settles in a single confirmation (~6s) and uses deterministic memo_tag routing for pooled checkout alongside Jetton (USDT) support.",
+    bullets: [
+      "Custodial Pooled invoices attach a unique memo_tag on TON so micro-payments from 0.2 USDT match without gas fragmentation.",
+      "Non-Custodial ($1 one-time) derives an isolated TON wallet for native Toncoin and USDT Jetton transfers.",
+      "Built for Telegram Bots, Mini Apps, and Tonkeeper/Telegram Wallet deep-link checkouts.",
+    ],
+    siblingIds: ["bsc", "tron", "base"],
+    useCases: [
+      { href: "/use-cases/telegram-ton-payments", label: "Telegram & TON Payments" },
+      { href: "/use-cases/saas-usdt-billing", label: "SaaS & API USDT Billing" },
+    ],
+    comparisons: [
+      { href: "/compare/cryptomus", label: "Gately vs Cryptomus" },
+      { href: "/compare/nowpayments", label: "Gately vs NOWPayments" },
+    ],
+  },
+  tron: {
+    title: "TRON Energy, Bandwidth & Non-Custodial-Only Rationale",
+    summary:
+      "TRON (TRC20) is the highest-volume USDT rail globally, but TRC20 transfers consume significant Energy and Bandwidth (TRX) on every sweep.",
+    bullets: [
+      "Exclusively Non-Custodial ($1 one-time, 0% ongoing platform fee): merchants control their own BIP-39 TRON wallet and fund TRX directly for Energy/Bandwidth.",
+      "Avoiding shared pooling eliminates unpredictable platform sweep-fee losses during TRON Energy price spikes.",
+      "Requires 19 confirmations (~60s) and a 1.0 USDT/USDC minimum invoice for reliable finality.",
+    ],
+    siblingIds: ["bsc", "ton", "ethereum"],
+    useCases: [
+      { href: "/use-cases/saas-usdt-billing", label: "SaaS & API USDT Billing" },
+    ],
+    comparisons: [
+      { href: "/compare/nowpayments", label: "Gately vs NOWPayments" },
+      { href: "/compare/cryptomus", label: "Gately vs Cryptomus" },
+    ],
+  },
+  ethereum: {
+    title: "Ethereum Mainnet ERC20 Confirmations & Gas Economics",
+    summary:
+      "Ethereum L1 provides institutional-grade settlement for high-value ERC20 USDT, USDC, and native ETH payments where L1 security is preferred over L2 fees.",
+    bullets: [
+      "Exclusively Non-Custodial ($1 one-time, 0% ongoing fee) so merchants manage L1 ETH gas directly without pooled sweep markups.",
+      "3 confirmations (~36s) verify finality for 1.0 USDT/USDC or 0.001 ETH minimum invoices.",
+      "For sub-dollar or high-frequency stablecoin checkouts, consider Base, opBNB, or Polygon.",
+    ],
+    siblingIds: ["base", "polygon", "tron"],
+    useCases: [
+      { href: "/use-cases/saas-usdt-billing", label: "SaaS & API USDT Billing" },
+    ],
+    comparisons: [
+      { href: "/compare/btcpay", label: "Gately vs BTCPay Server" },
+      { href: "/compare/nowpayments", label: "Gately vs NOWPayments" },
+    ],
+  },
+  litecoin: {
+    title: "Litecoin Native SegWit (ltc1) UTXO Architecture",
+    summary:
+      "Litecoin uses the UTXO model with Bech32 Native SegWit (ltc1) addresses, reducing transaction weight and miner fees compared to legacy formats.",
+    bullets: [
+      "Exclusively Non-Custodial ($1 one-time, 0% ongoing fee) with per-invoice HD derivation and UTXO coin selection on payouts.",
+      "3 confirmations (~150s) with a 0.01 LTC minimum invoice amount.",
+      "Miner fees are deducted from UTXO inputs on withdrawal with no extra token gas asset required.",
+    ],
+    siblingIds: ["ethereum", "tron", "bsc"],
+    useCases: [
+      { href: "/use-cases/saas-usdt-billing", label: "SaaS & API USDT Billing" },
+    ],
+    comparisons: [
+      { href: "/compare/btcpay", label: "Gately vs BTCPay Server" },
+      { href: "/compare/nowpayments", label: "Gately vs NOWPayments" },
+    ],
+  },
+};
+
+const techNote = CHAIN_TECH_NOTES[chain.id];
+const siblingChains = (techNote?.siblingIds || [])
+  .map((id) => CHAIN_REGISTRY.find((c) => c.id === id))
+  .filter((c): c is ChainConfig => Boolean(c));
 ---
 <BaseLayout title={chain.seoTitle} description={chain.seoDescription} jsonLd={[breadcrumbSchema, faqSchema]}>
   <section class="container" style="padding: 56px 24px;">
@@ -69,7 +231,7 @@ const faqSchema = {
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:24px;margin-bottom:36px;">
       <div class="surface-card" style="background:var(--bg-soft);">
-        <h3 style="margin-bottom:10px;font-size:1.15rem;">Tier Availability</h3>
+        <h2 style="margin-bottom:10px;font-size:1.15rem;">Tier Availability</h2>
         <p style="color:var(--ink-secondary);font-size:0.95rem;">
           {chain.pooledSupported
             ? "Supports both Custodial Tier (0.5% fee, 0.2 USDT minimum) and Non-Custodial Tier ($1 one-time setup, 0% ongoing fee)."
@@ -77,7 +239,7 @@ const faqSchema = {
         </p>
       </div>
       <div class="surface-card" style="background:var(--bg-soft);">
-        <h3 style="margin-bottom:12px;font-size:1.15rem;">Verified Mainnet Contracts</h3>
+        <h2 style="margin-bottom:12px;font-size:1.15rem;">Verified Mainnet Contracts</h2>
         <div style="display:grid;gap:10px;font-size:0.88rem;">
           {chain.assets.map((asset) => (
             <div style="padding:12px;border-radius:12px;background:#ffffff;box-shadow:var(--shadow-sm);">
@@ -96,10 +258,45 @@ const faqSchema = {
       </div>
     </div>
 
-    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:48px;">
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:40px;">
       <a href={dashboardUrl} class="btn btn-primary btn-lg">Start Accepting {chain.name}</a>
       <a href="/docs" class="btn btn-soft btn-lg">View API Integration</a>
     </div>
+
+    {techNote && (
+      <div class="surface-card" style="background:var(--bg-soft);margin-bottom:36px;">
+        <h2 style="font-size:1.3rem;font-weight:800;margin-bottom:10px;">{techNote.title}</h2>
+        <p style="color:var(--ink-secondary);font-size:0.96rem;margin-bottom:14px;">{techNote.summary}</p>
+        <ul style="margin:0 0 0 18px;color:var(--ink-secondary);font-size:0.92rem;display:grid;gap:8px;">
+          {techNote.bullets.map((b) => (
+            <li>{b}</li>
+          ))}
+        </ul>
+      </div>
+    )}
+
+    {techNote && (
+      <div style="margin-bottom:44px;">
+        <h2 style="font-size:1.3rem;font-weight:800;margin-bottom:14px;">Related Networks &amp; Guides</h2>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          {siblingChains.map((sib) => (
+            <a href={`/${sib.seoSlug}`} class="btn btn-soft" style="font-size:0.86rem;padding:8px 14px;">
+              Accept {sib.name} ({sib.standard})
+            </a>
+          ))}
+          {techNote.useCases.map((uc) => (
+            <a href={uc.href} class="btn btn-soft" style="font-size:0.86rem;padding:8px 14px;">
+              {uc.label}
+            </a>
+          ))}
+          {techNote.comparisons.map((cmp) => (
+            <a href={cmp.href} class="btn btn-soft" style="font-size:0.86rem;padding:8px 14px;">
+              {cmp.label}
+            </a>
+          ))}
+        </div>
+      </div>
+    )}
 
     <div style="border-top:1px solid rgba(15,23,42,0.08);padding-top:36px;">
       <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:20px;">{chain.name} Payment FAQ</h2>

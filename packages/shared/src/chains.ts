@@ -63,7 +63,7 @@ export const CHAIN_REGISTRY: ChainConfig[] = [
     accentColor: "#F0B90B",
     seoSlug: "accept-opbnb",
     seoTitle: "Accept opBNB USDT & BNB Payments | Gately",
-    seoDescription: "Ultra-low gas opBNB crypto checkout with deterministic pooled matching from 0.2 USDT.",
+    seoDescription: "Accept USDT and BNB on opBNB L2 with ~5s finality, ultra-low gas, 0.5% pooled fees from 0.2 USDT, or 0% ongoing fee on a $1 dedicated wallet.",
     assets: [
       { symbol: "USDT", name: "Tether USD", contractAddress: "0x9e5AAC1Ba1a2e6aEd6b32689DFcF62A509Ca96f3", decimals: 18, minInvoiceAmount: "0.2" },
       { symbol: "BNB", name: "BNB", decimals: 18, minInvoiceAmount: "0.0005", isNative: true }
@@ -103,7 +103,7 @@ export const CHAIN_REGISTRY: ChainConfig[] = [
     accentColor: "#8247E5",
     seoSlug: "accept-usdt-polygon",
     seoTitle: "Accept USDT & USDC on Polygon | Gately",
-    seoDescription: "Fast Polygon PoS crypto payments for USDT and USDC starting at 0.2 USDT.",
+    seoDescription: "Accept USDT and USDC on Polygon PoS with ~20s confirmation, 0.5% pooled fees from 0.2 USDT, or 0% ongoing fee on a $1 dedicated wallet.",
     assets: [
       { symbol: "USDT", name: "Tether USD", contractAddress: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F", decimals: 6, minInvoiceAmount: "0.2" },
       { symbol: "USDC", name: "USD Coin", contractAddress: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", decimals: 6, minInvoiceAmount: "0.2" }
@@ -163,7 +163,7 @@ export const CHAIN_REGISTRY: ChainConfig[] = [
     accentColor: "#627EEA",
     seoSlug: "accept-erc20",
     seoTitle: "Accept ETH, USDT & USDC (ERC20) | Gately",
-    seoDescription: "Non-custodial Ethereum mainnet gateway for ERC20 USDT, USDC, and native ETH with 0% ongoing fees.",
+    seoDescription: "Non-custodial Ethereum L1 gateway for ERC20 USDT, USDC, and native ETH with 3-block finality (~36s) and 0% ongoing fees on a $1 wallet.",
     assets: [
       { symbol: "USDT", name: "Tether USD", contractAddress: "0xdAC17F958D2ee523a2206206994597C13D831ec7", decimals: 6, minInvoiceAmount: "1.0" },
       { symbol: "USDC", name: "USD Coin", contractAddress: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", decimals: 6, minInvoiceAmount: "1.0" },
@@ -184,7 +184,7 @@ export const CHAIN_REGISTRY: ChainConfig[] = [
     accentColor: "#345D9D",
     seoSlug: "accept-litecoin",
     seoTitle: "Accept Litecoin (LTC Native SegWit) | Gately",
-    seoDescription: "Accept Native SegWit Litecoin (LTC) payments with UTXO coin selection and 0% ongoing platform fee.",
+    seoDescription: "Accept Native SegWit Litecoin (ltc1) payments from 0.01 LTC with UTXO coin selection, ~150s confirmations, and 0% ongoing fee on a $1 wallet.",
     assets: [
       { symbol: "LTC", name: "Litecoin", decimals: 8, minInvoiceAmount: "0.01", isNative: true }
     ]

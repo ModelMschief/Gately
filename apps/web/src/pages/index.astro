@@ -10,7 +10,7 @@ const softwareSchema = {
   name: "Gately Crypto Payment Gateway",
   applicationCategory: "FinanceApplication",
   operatingSystem: "Web, API",
-  url: "https://gately.top",
+  url: "https://gately.top/",
   description:
     "Multi-chain crypto payment gateway supporting USDT, USDC, TON, TRON, BSC, opBNB, Base, Polygon, Ethereum, and Litecoin with 0.5% custodial or $1 one-time non-custodial tiers.",
   offers: [
@@ -406,7 +406,7 @@ const faqSchema = {
           <h2 style="font-size:1.9rem;font-weight:800;letter-spacing:-0.025em;margin-bottom:6px;">Supported Networks &amp; Assets</h2>
           <p style="color:var(--ink-secondary);">Modular chain drivers with verified mainnet contracts—built to scale as new networks are added.</p>
         </div>
-        <a href="/docs" style="color:var(--primary);font-size:0.92rem;font-weight:600;">Explore contract registry →</a>
+        <a href="/docs" style="color:var(--primary);font-size:0.92rem;font-weight:600;">Explore API docs →</a>
       </div>
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;">
@@ -445,7 +445,7 @@ const faqSchema = {
   </section>
 
   <!-- DEVELOPER API SNIPPET -->
-  <section class="section-soft" style="padding-bottom:24px;">
+  <section class="section-soft" style="padding-bottom:36px;">
     <div class="container">
       <div class="surface-card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:32px;align-items:center;">
         <div>
@@ -466,6 +466,43 @@ const faqSchema = {
     "fiat_amount": 12.50,
     "external_id": "order_1042"
   &#125;'</code></pre>
+        </div>
+      </div>
+
+      <!-- COMPARISONS & USE CASES -->
+      <div style="margin-top:44px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+          <div>
+            <h2 style="font-size:1.55rem;font-weight:800;letter-spacing:-0.02em;margin-bottom:4px;">Use Cases &amp; Gateway Comparisons</h2>
+            <p style="color:var(--ink-secondary);font-size:0.94rem;">Explore production payment guides and see how Gately compares on fees and custody.</p>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;">
+          <a href="/use-cases/telegram-ton-payments" class="surface-card surface-card-hover" style="display:block;padding:18px;background:#ffffff;">
+            <span style="font-size:0.72rem;font-weight:700;color:var(--emerald);background:var(--emerald-soft);padding:3px 9px;border-radius:999px;">Use Case</span>
+            <strong style="display:block;font-size:0.98rem;margin:10px 0 4px;">Telegram &amp; TON Payments</strong>
+            <span style="font-size:0.84rem;color:var(--ink-secondary);">Memo-tagged TON &amp; Jetton checkout for bots and Mini Apps.</span>
+          </a>
+          <a href="/use-cases/saas-usdt-billing" class="surface-card surface-card-hover" style="display:block;padding:18px;background:#ffffff;">
+            <span style="font-size:0.72rem;font-weight:700;color:var(--emerald);background:var(--emerald-soft);padding:3px 9px;border-radius:999px;">Use Case</span>
+            <strong style="display:block;font-size:0.98rem;margin:10px 0 4px;">SaaS &amp; API USDT Billing</strong>
+            <span style="font-size:0.84rem;color:var(--ink-secondary);">Multi-chain stablecoin subscriptions with 0% non-custodial fees.</span>
+          </a>
+          <a href="/compare/nowpayments" class="surface-card surface-card-hover" style="display:block;padding:18px;background:#ffffff;">
+            <span style="font-size:0.72rem;font-weight:700;color:var(--primary);background:var(--primary-soft);padding:3px 9px;border-radius:999px;">Comparison</span>
+            <strong style="display:block;font-size:0.98rem;margin:10px 0 4px;">Gately vs NOWPayments</strong>
+            <span style="font-size:0.84rem;color:var(--ink-secondary);">0.5% / 0% pricing and $1 BIP-39 wallets vs custodial custody.</span>
+          </a>
+          <a href="/compare/cryptomus" class="surface-card surface-card-hover" style="display:block;padding:18px;background:#ffffff;">
+            <span style="font-size:0.72rem;font-weight:700;color:var(--primary);background:var(--primary-soft);padding:3px 9px;border-radius:999px;">Comparison</span>
+            <strong style="display:block;font-size:0.98rem;margin:10px 0 4px;">Gately vs Cryptomus</strong>
+            <span style="font-size:0.84rem;color:var(--ink-secondary);">Non-custodial key ownership and 0.2 USDT micro-invoices.</span>
+          </a>
+          <a href="/compare/btcpay" class="surface-card surface-card-hover" style="display:block;padding:18px;background:#ffffff;">
+            <span style="font-size:0.72rem;font-weight:700;color:var(--primary);background:var(--primary-soft);padding:3px 9px;border-radius:999px;">Comparison</span>
+            <strong style="display:block;font-size:0.98rem;margin:10px 0 4px;">Gately vs BTCPay Server</strong>
+            <span style="font-size:0.84rem;color:var(--ink-secondary);">Managed multi-chain stablecoins without running full nodes.</span>
+          </a>
         </div>
       </div>
     </div>

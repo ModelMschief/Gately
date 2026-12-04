@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { Code } from "astro:components";
+import { CHAIN_REGISTRY } from "@gately/shared";
 
 const authCurl = `curl https://api.gately.top/v1/merchant/balances \\
   -H "X-API-Key: gtl_live_your_api_key"`;
@@ -245,8 +246,27 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
     .header("X-API-Key", System.getenv("GATELY_API_KEY"))
     .header("Idempotency-Key", UUID.randomUUID().toString())
     .POST(HttpRequest.BodyPublishers.ofString(json)).build();`;
+const techArticleSchema = {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  headline: "Gately Developer Documentation — REST API v1",
+  description:
+    "Authenticate, create HD-derived custodial or non-custodial crypto invoices, manage webhooks, and trigger idempotent payouts with Gately API.",
+  url: "https://gately.top/docs",
+  author: { "@type": "Organization", name: "Gately", url: "https://gately.top/" },
+  publisher: { "@type": "Organization", name: "Gately", url: "https://gately.top/" },
+};
+
+const breadcrumbSchema = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Home", item: "https://gately.top/" },
+    { "@type": "ListItem", position: 2, name: "Developer Documentation", item: "https://gately.top/docs" },
+  ],
+};
 ---
-<BaseLayout title="Developer Documentation | Gately" description="Authenticate, create HD-derived custodial or non-custodial crypto invoices, manage webhooks, and trigger idempotent payouts with Gately API.">
+<BaseLayout title="Developer Documentation | Gately" description="Authenticate, create HD-derived custodial or non-custodial crypto invoices, manage webhooks, and trigger idempotent payouts with Gately API." jsonLd={[techArticleSchema, breadcrumbSchema]}>
   <style>
     .docs-topbar {
       position: sticky;
@@ -577,9 +597,27 @@ const payoutJava = `HttpRequest req = HttpRequest.newBuilder()
       <div style="margin-bottom:26px;">
         <span style="font-size:0.78rem;font-weight:700;color:var(--primary);background:var(--primary-soft);padding:5px 12px;border-radius:999px;">REST API v1</span>
         <h1 style="font-size: 2.2rem; font-weight: 800; margin: 12px 0 8px;">Gately Developer Documentation</h1>
-        <p style="color: var(--ink-secondary);">
+        <p style="color: var(--ink-secondary); margin-bottom: 16px;">
           All monetary amounts are formatted as exact decimal strings. Select any SDK language at the top to update all examples.
         </p>
+        <div style="background:var(--bg-soft);padding:14px 16px;border-radius:12px;box-shadow:var(--shadow-sm);">
+          <div style="font-size:0.78rem;font-weight:700;color:var(--ink-secondary);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.04em;">
+            Supported Networks &amp; Quickstart Guides
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            {CHAIN_REGISTRY.map((chain) => (
+              <a href={`/${chain.seoSlug}`} style="font-size:0.8rem;font-weight:600;padding:4px 10px;border-radius:8px;background:#ffffff;color:var(--ink);box-shadow:var(--shadow-sm);">
+                {chain.name} ({chain.standard})
+              </a>
+            ))}
+            <a href="/use-cases/telegram-ton-payments" style="font-size:0.8rem;font-weight:600;padding:4px 10px;border-radius:8px;background:var(--primary-soft);color:var(--primary);">
+              Telegram &amp; TON Guide →
+            </a>
+            <a href="/use-cases/saas-usdt-billing" style="font-size:0.8rem;font-weight:600;padding:4px 10px;border-radius:8px;background:var(--primary-soft);color:var(--primary);">
+              SaaS USDT Billing →
+            </a>
+          </div>
+        </div>
       </div>
 
       <div id="docs-list" style="display:grid;gap:24px;">

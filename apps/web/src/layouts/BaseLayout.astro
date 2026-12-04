@@ -7,30 +7,40 @@ interface Props {
 }
 const {
   title,
-  description = "Gately — High-performance multi-chain crypto payment gateway. Start with 0.5% pooled checkout or $1 non-custodial dedicated wallets with 0% ongoing platform fee.",
+  description = "Multi-chain crypto payment gateway. Start with 0.5% pooled checkout or $1 non-custodial dedicated wallets with 0% ongoing platform fee.",
   jsonLd,
   preloadImage,
 } = Astro.props;
 
 const siteOrigin = (Astro.site?.toString() ?? "https://gately.top").replace(/\/+$/, "");
-const canonicalUrl = new URL(Astro.url.pathname, siteOrigin).toString();
+const rawPath = Astro.url.pathname
+  .replace(/\/index\.html$/, "/")
+  .replace(/\.html$/, "");
+const normalizedPath = rawPath === "/" ? "/" : rawPath.replace(/\/+$/, "") || "/";
+const canonicalUrl = `${siteOrigin}${normalizedPath}`;
 const ogImageUrl = `${siteOrigin}/gately-og.png`;
 const dashboardUrl = import.meta.env.PUBLIC_DASHBOARD_URL || "https://app.gately.top";
+const orgDescription =
+  "Gately is a high-performance multi-chain crypto payment gateway built for instant settlement, zero-waste RPC efficiency, and full merchant custody.";
 
 const baseSchemas: Record<string, unknown>[] = [
   {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "@id": `${siteOrigin}/#organization`,
     name: "Gately",
-    url: siteOrigin,
+    url: `${siteOrigin}/`,
     logo: `${siteOrigin}/gately-logo.png`,
-    description,
+    description: orgDescription,
   },
   {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "Gately",
-    url: siteOrigin,
+    url: `${siteOrigin}/`,
+    publisher: {
+      "@id": `${siteOrigin}/#organization`,
+    },
   },
 ];
 const extraSchemas = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
@@ -50,15 +60,20 @@ const allSchemas = [...baseSchemas, ...extraSchemas];
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
     <link rel="apple-touch-icon" href="/favicon-192.png" />
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="Gately" />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Gately — Multi-chain crypto payment gateway" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content="Gately — Multi-chain crypto payment gateway" />
     {allSchemas.map((schema) => (
       <script type="application/ld+json" set:html={JSON.stringify(schema)} />
     ))}
@@ -67,7 +82,18 @@ const allSchemas = [...baseSchemas, ...extraSchemas];
     )}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <style is:global>
       :root {
         --bg: #ffffff;
@@ -182,8 +208,9 @@ const allSchemas = [...baseSchemas, ...extraSchemas];
         gap: 36px;
         margin-bottom: 40px;
       }
-      .footer-col h4 {
+      .footer-col .footer-heading {
         font-family: "Bricolage Grotesque", sans-serif;
+        font-weight: 700;
         color: var(--ink);
         font-size: 0.95rem;
         margin-bottom: 14px;
@@ -199,11 +226,10 @@ const allSchemas = [...baseSchemas, ...extraSchemas];
         .footer-grid { grid-template-columns: 1fr; }
       }
 
-      /* Compositor-only scroll reveal animations */
+      /* Compositor-only scroll reveal animations (visible by default for crawlers/no-JS) */
       [data-scroll-reveal] {
-        opacity: 0;
-        transform: translateY(18px);
-        will-change: opacity, transform;
+        opacity: 1;
+        transform: none;
         transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1),
                     transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
       }
@@ -257,7 +283,7 @@ const allSchemas = [...baseSchemas, ...extraSchemas];
             </p>
           </div>
           <div class="footer-col">
-            <h4>Product</h4>
+            <p class="footer-heading">Product</p>
             <ul>
               <li><a href="/#pricing">Custodial Tier (0.5%)</a></li>
               <li><a href="/#pricing">Non-Custodial Tier ($1)</a></li>
@@ -266,16 +292,20 @@ const allSchemas = [...baseSchemas, ...extraSchemas];
             </ul>
           </div>
           <div class="footer-col">
-            <h4>Networks</h4>
+            <p class="footer-heading">Networks</p>
             <ul>
               <li><a href="/accept-usdt-bep20">BSC (BEP20)</a></li>
-              <li><a href="/accept-trc20">TRON (TRC20)</a></li>
+              <li><a href="/accept-opbnb">opBNB</a></li>
+              <li><a href="/accept-usdc-base">Base (USDC)</a></li>
+              <li><a href="/accept-usdt-polygon">Polygon (USDT)</a></li>
               <li><a href="/accept-ton">TON &amp; Jettons</a></li>
-              <li><a href="/accept-usdc-base">Base &amp; Polygon</a></li>
+              <li><a href="/accept-trc20">TRON (TRC20)</a></li>
+              <li><a href="/accept-erc20">Ethereum (ERC20)</a></li>
+              <li><a href="/accept-litecoin">Litecoin (LTC)</a></li>
             </ul>
           </div>
           <div class="footer-col">
-            <h4>Developers</h4>
+            <p class="footer-heading">Developers</p>
             <ul>
               <li><a href="/docs">REST API Reference</a></li>
               <li><a href="/use-cases/telegram-ton-payments">Telegram TON Bots</a></li>
