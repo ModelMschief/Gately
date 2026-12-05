@@ -1,15 +1,14 @@
 ---
-import BaseLayout from "../../layouts/BaseLayout.astro";
-
-const title = "Research & Systems Architecture | Shebin T R — Gately";
+const title = "Systems & Cryptography Research | First-Principles Technical Papers";
 const description =
-  "Technical research papers and first-principles engineering notes by Shebin T R on multi-chain crypto payments, offline BIP-39 cryptography, and Web3 infrastructure.";
+  "Standalone first-principles research papers on multi-chain crypto payments, offline BIP-39 key derivation, non-native token gas/sweeping, and Web3 architecture.";
+const canonicalUrl = "https://gately.top/research";
 
 const collectionSchema = {
   "@context": "https://schema.org",
   "@type": "CollectionPage",
-  name: "Gately Systems & Cryptography Research",
-  url: "https://gately.top/research",
+  name: "Systems & Cryptography Research",
+  url: canonicalUrl,
   description,
   author: {
     "@type": "Person",
@@ -20,39 +19,142 @@ const collectionSchema = {
   },
 };
 ---
-<BaseLayout title={title} description={description} jsonLd={collectionSchema}>
-  <section style="padding: 64px 0 80px; background: var(--bg);">
-    <div class="container" style="max-width: 920px;">
-      <span style="display:inline-block;padding:6px 14px;border-radius:999px;background:var(--primary-soft);color:var(--primary);font-size:0.82rem;font-weight:700;margin-bottom:16px;">
-        Engineering &amp; Cryptography Research
-      </span>
-      <h1 class="font-display" style="font-size:clamp(2.1rem,4vw,3rem);line-height:1.1;letter-spacing:-0.03em;margin-bottom:16px;">
-        First-Principles Research on Multi-Chain Systems
-      </h1>
-      <p style="font-size:1.08rem;color:var(--ink-secondary);max-width:700px;margin-bottom:40px;">
-        Deep-dive technical notes explaining how blockchain payments, offline key derivation, and zero-waste multi-chain indexing actually work under the hood.
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content="https://gately.top/gately-og.png" />
+    <script type="application/ld+json" set:html={JSON.stringify(collectionSchema)} />
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: "Times New Roman", Georgia, Cambria, serif;
+        background: #fdfdfc;
+        color: #111827;
+        line-height: 1.7;
+        -webkit-font-smoothing: antialiased;
+      }
+      .topbar {
+        border-bottom: 1px solid #e5e7eb;
+        padding: 18px 32px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #ffffff;
+      }
+      .topbar-mark {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: #111827;
+        font-size: 0.95rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 56px 32px 96px;
+      }
+      h1 {
+        font-size: clamp(2rem, 3.8vw, 2.75rem);
+        line-height: 1.18;
+        font-weight: 700;
+        margin-bottom: 14px;
+      }
+      .lead {
+        font-size: 1.15rem;
+        color: #374151;
+        max-width: 760px;
+        margin-bottom: 44px;
+      }
+      .paper-card {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        padding: 34px 36px;
+        display: grid;
+        gap: 14px;
+      }
+      .paper-card h2 {
+        font-size: 1.55rem;
+        line-height: 1.3;
+      }
+      .paper-card h2 a {
+        color: #111827;
+        text-decoration: none;
+      }
+      .paper-card h2 a:hover {
+        text-decoration: underline;
+      }
+      .meta {
+        font-family: system-ui, -apple-system, sans-serif;
+        font-size: 0.82rem;
+        color: #6b7280;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .read-link {
+        font-family: system-ui, -apple-system, sans-serif;
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: #1d4ed8;
+        text-decoration: none;
+        justify-self: start;
+      }
+      .read-link:hover { text-decoration: underline; }
+      footer {
+        border-top: 1px solid #e5e7eb;
+        padding: 28px 32px;
+        text-align: center;
+        font-family: system-ui, -apple-system, sans-serif;
+        font-size: 0.82rem;
+        color: #6b7280;
+      }
+      footer a { color: #374151; }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <a href="/research" class="topbar-mark" aria-label="Research Home">
+        <img src="/gately-logo.png" alt="" width="24" height="24" />
+        <span>Systems &amp; Cryptography Research</span>
+      </a>
+    </header>
+
+    <main class="wrap">
+      <h1>First-Principles Research on Multi-Chain Systems</h1>
+      <p class="lead">
+        Independent technical papers written for startup founders, merchants, backend engineers, and curious beginners — explaining how blockchain payments, offline key derivation, and token gas mechanics actually work beneath the surface.
       </p>
 
-      <article style="background:#ffffff;border:1px solid rgba(15,23,42,0.08);border-radius:20px;padding:32px;box-shadow:var(--shadow-sm);display:grid;gap:14px;">
-        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:0.82rem;color:var(--ink-muted);font-weight:600;">
-          <span style="color:var(--primary);background:var(--primary-soft);padding:4px 10px;border-radius:999px;">Paper #01</span>
-          <span>Published Dec 2026</span>
-          <span>•</span>
-          <span>10 min read</span>
-        </div>
-        <h2 class="font-display" style="font-size:1.55rem;line-height:1.25;">
-          <a href="/research/multi-chain-payment-architecture" style="color:var(--ink);">
-            How Crypto Payments Actually Work: Offline Seed Phrases, Custody Models, and Multi-Chain Architecture
+      <article class="paper-card">
+        <div class="meta">Paper #01 • December 2026 • 12 min read</div>
+        <h2>
+          <a href="/research/multi-chain-payment-architecture">
+            How Crypto Payments Actually Work: Offline Seed Phrases, Non-Native Token Gas, and Multi-Chain Architecture
           </a>
         </h2>
-        <p style="color:var(--ink-secondary);font-size:0.98rem;">
-          Why even active crypto traders misunderstand how wallets work — including the offline BIP-39 paradox (why creating a wallet requires zero blockchain registration), Custodial vs. Non-Custodial trade-offs, and how Gately indexes EVM, TON, TRON, and Litecoin at scale.
+        <p style="color:#374151;font-size:1.05rem;">
+          From struggling with international payments and high gateway minimums ($5–$10) to discovering that wallet creation requires zero blockchain node registration — plus the real-world engineering challenges of sweeping non-native tokens (USDT BEP20, TRC20, TON Jettons) and managing gas across chains.
         </p>
-        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;">
-          <a href="/research/multi-chain-payment-architecture" class="btn btn-primary">Read Research Paper →</a>
-          <a href="/contact" class="btn btn-soft">About the Author</a>
-        </div>
+        <a href="/research/multi-chain-payment-architecture" class="read-link">Read Full Paper →</a>
       </article>
-    </div>
-  </section>
-</BaseLayout>
+    </main>
+
+    <footer>
+      Research &amp; Engineering Notes • <a href="/contact">Contact</a>
+    </footer>
+  </body>
+</html>
