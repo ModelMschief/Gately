@@ -1,0 +1,58 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+const title = "Research & Systems Architecture | Shebin T R — Gately";
+const description =
+  "Technical research papers and first-principles engineering notes by Shebin T R on multi-chain crypto payments, offline BIP-39 cryptography, and Web3 infrastructure.";
+
+const collectionSchema = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: "Gately Systems & Cryptography Research",
+  url: "https://gately.top/research",
+  description,
+  author: {
+    "@type": "Person",
+    name: "Shebin T R",
+    jobTitle: "AI and Systems Architect",
+    url: "https://gately.top/contact",
+    sameAs: ["https://github.com/ModelMschief", "https://shebin-tr.onrender.com/"],
+  },
+};
+---
+<BaseLayout title={title} description={description} jsonLd={collectionSchema}>
+  <section style="padding: 64px 0 80px; background: var(--bg);">
+    <div class="container" style="max-width: 920px;">
+      <span style="display:inline-block;padding:6px 14px;border-radius:999px;background:var(--primary-soft);color:var(--primary);font-size:0.82rem;font-weight:700;margin-bottom:16px;">
+        Engineering &amp; Cryptography Research
+      </span>
+      <h1 class="font-display" style="font-size:clamp(2.1rem,4vw,3rem);line-height:1.1;letter-spacing:-0.03em;margin-bottom:16px;">
+        First-Principles Research on Multi-Chain Systems
+      </h1>
+      <p style="font-size:1.08rem;color:var(--ink-secondary);max-width:700px;margin-bottom:40px;">
+        Deep-dive technical papers by <strong style="color:var(--ink);">Shebin T R</strong> explaining how blockchain payments, offline key derivation, and zero-waste indexing actually work under the hood.
+      </p>
+
+      <article style="background:#ffffff;border:1px solid rgba(15,23,42,0.08);border-radius:20px;padding:32px;box-shadow:var(--shadow-sm);display:grid;gap:14px;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:0.82rem;color:var(--ink-muted);font-weight:600;">
+          <span style="color:var(--primary);background:var(--primary-soft);padding:4px 10px;border-radius:999px;">Paper #01</span>
+          <span>Published Dec 2026</span>
+          <span>•</span>
+          <span>10 min read</span>
+        </div>
+        <h2 class="font-display" style="font-size:1.55rem;line-height:1.25;">
+          <a href="/research/multi-chain-payment-architecture" style="color:var(--ink);">
+            How Crypto Payments Actually Work: Offline Seed Phrases, Custody Models, and Multi-Chain Architecture
+          </a>
+        </h2>
+        <p style="color:var(--ink-secondary);font-size:0.98rem;">
+          Why even active crypto traders misunderstand how wallets work — including the offline BIP-39 paradox (why creating a wallet requires zero blockchain registration), Custodial vs. Non-Custodial trade-offs, and how Gately indexes EVM, TON, TRON, and Litecoin at scale.
+        </p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;">
+          <a href="/research/multi-chain-payment-architecture" class="btn btn-primary">Read Research Paper →</a>
+          <a href="/contact" class="btn btn-soft">About the Author</a>
+        </div>
+      </article>
+    </div>
+  </section>
+</BaseLayout>

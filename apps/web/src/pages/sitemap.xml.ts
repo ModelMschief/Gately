@@ -8,6 +8,9 @@ export const GET: APIRoute = ({ site }) => {
   const staticPaths = [
     { path: "/", priority: "1.0", changefreq: "weekly" },
     { path: "/docs", priority: "0.9", changefreq: "weekly" },
+    { path: "/research", priority: "0.9", changefreq: "weekly" },
+    { path: "/research/multi-chain-payment-architecture", priority: "0.9", changefreq: "monthly" },
+    { path: "/contact", priority: "0.7", changefreq: "monthly" },
     { path: "/compare/nowpayments", priority: "0.8", changefreq: "monthly" },
     { path: "/compare/cryptomus", priority: "0.8", changefreq: "monthly" },
     { path: "/compare/btcpay", priority: "0.8", changefreq: "monthly" },

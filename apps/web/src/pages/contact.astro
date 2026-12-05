@@ -1,0 +1,57 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+const title = "Contact Shebin T R | AI & Systems Architect — Gately";
+const description =
+  "Connect with Shebin T R, AI and Systems Architect behind Gately. View GitHub, portfolio, and technical research.";
+
+const contactSchema = {
+  "@context": "https://schema.org",
+  "@type": "ContactPage",
+  name: "Contact Shebin T R",
+  url: "https://gately.top/contact",
+  mainEntity: {
+    "@type": "Person",
+    name: "Shebin T R",
+    jobTitle: "AI and Systems Architect",
+    url: "https://gately.top/contact",
+    sameAs: ["https://github.com/ModelMschief", "https://shebin-tr.onrender.com/"],
+  },
+};
+---
+<BaseLayout title={title} description={description} jsonLd={contactSchema}>
+  <section style="padding: 64px 0 84px; background: var(--bg);">
+    <div class="container" style="max-width: 780px;">
+      <span style="display:inline-block;padding:6px 14px;border-radius:999px;background:var(--primary-soft);color:var(--primary);font-size:0.82rem;font-weight:700;margin-bottom:16px;">
+        Architect &amp; Research Contact
+      </span>
+      <h1 class="font-display" style="font-size:clamp(2rem,4vw,2.8rem);line-height:1.12;letter-spacing:-0.03em;margin-bottom:14px;">
+        Shebin T R
+      </h1>
+      <p style="font-size:1.08rem;color:var(--ink-secondary);margin-bottom:32px;">
+        AI and Systems Architect focused on Computer Vision, Neural Networks, Vectorization, RAG Pipelines, and Multi-Chain Web3 Payment Infrastructure (BSC, TON, TRON, EVM, UTXO).
+      </p>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:32px;">
+        <a href="https://github.com/ModelMschief" target="_blank" rel="noreferrer" style="background:#ffffff;border:1px solid rgba(15,23,42,0.08);border-radius:16px;padding:22px;box-shadow:var(--shadow-sm);display:grid;gap:6px;">
+          <span style="font-size:0.78rem;font-weight:700;color:var(--primary);text-transform:uppercase;">GitHub</span>
+          <strong style="font-size:1.05rem;color:var(--ink);">github.com/ModelMschief ↗</strong>
+          <span style="font-size:0.86rem;color:var(--ink-muted);">Open-source code, Gately backend &amp; frontend architecture</span>
+        </a>
+        <a href="https://shebin-tr.onrender.com/" target="_blank" rel="noreferrer" style="background:#ffffff;border:1px solid rgba(15,23,42,0.08);border-radius:16px;padding:22px;box-shadow:var(--shadow-sm);display:grid;gap:6px;">
+          <span style="font-size:0.78rem;font-weight:700;color:var(--primary);text-transform:uppercase;">Portfolio</span>
+          <strong style="font-size:1.05rem;color:var(--ink);">shebin-tr.onrender.com ↗</strong>
+          <span style="font-size:0.86rem;color:var(--ink-muted);">AI, Computer Vision, RAG &amp; Systems projects</span>
+        </a>
+      </div>
+
+      <div style="background:var(--bg-soft);border-radius:16px;padding:24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
+        <div>
+          <strong style="display:block;font-size:1rem;color:var(--ink);margin-bottom:4px;">Read the latest research paper</strong>
+          <span style="font-size:0.9rem;color:var(--ink-secondary);">How Crypto Payments Actually Work: Offline Seed Phrases &amp; Multi-Chain Architecture</span>
+        </div>
+        <a href="/research/multi-chain-payment-architecture" class="btn btn-primary">Read Paper →</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
